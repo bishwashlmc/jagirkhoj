@@ -1,5 +1,5 @@
 from beanie import Document
-from pydantic import EmailStr
+from pydantic import EmailStr, Field
 from typing import Optional
 from datetime import datetime
 
@@ -14,7 +14,7 @@ class Employer(Document):
     logo_url: Optional[str] = None
     website: Optional[str] = None
     is_active: bool = True
-    created_at: datetime = datetime.now()
+    created_at: datetime = Field(default_factory=datetime.now)
 
     class Settings:
         name = "employers"

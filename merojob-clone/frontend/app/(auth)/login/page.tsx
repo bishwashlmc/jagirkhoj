@@ -1,10 +1,16 @@
 'use client';
+
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Briefcase, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
 
 export default function LoginPage() {
+  const router = useRouter();
+  const { login } = useAuth(); // Import reactive login context
   const [role, setRole] = useState<'jobseeker' | 'employer'>('jobseeker');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,135 +21,128 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch(`http://127.0.0.1:8000/auth/${role}/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.detail || 'Login failed'); return; }
-      localStorage.setItem('token', data.access_token);
-      localStorage.setItem('role', data.role);
-      localStorage.setItem('user_id', data.user_id);
+      // Axios POST wrapper
+      const res = await api.post(`/auth/${role}/login`, { email, password });
+      const data = res.data;
+      
+      // Update global context & trigger reactive states
+      await login(data.access_token, data.role, data.user_id);
+      
       toast.success('Welcome back!');
-      setTimeout(() => window.location.href = '/dashboard', 500);
-    } catch {
-      toast.error('Something went wrong.');
+      router.push('/dashboard');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.detail || 'Login failed';
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{
-      minHeight: '100vh', display: 'flex', alignItems: 'center',
-      justifyContent: 'center', padding: '1rem',
-      background: 'var(--surface-0)'
-    }}>
-      <div style={{ width: '100%', maxWidth: '380px' }}>
-
-        {/* Logo */}
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '8px' }}>
-            <div style={{ background: '#E63946', borderRadius: '8px', padding: '7px', display: 'flex' }}>
-              <Briefcase size={18} color="white" />
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 py-12">
+      <div className="w-full max-w-md">
+        
+        {/* Logo Header */}
+        <div className="text-center mb-6">
+          <Link href="/" className="inline-flex items-center justify-center gap-2 mb-2">
+            <div className="bg-[#E63946] rounded-lg p-2 flex items-center justify-center shadow-sm">
+              <Briefcase size={20} className="text-white" />
             </div>
-            <span style={{ fontSize: '18px', fontWeight: 500, color: 'var(--text-primary)' }}>
-              Jagir<span style={{ color: '#E63946' }}>Khoj</span>
+            <span className="text-xl font-semibold text-gray-900 dark:text-white">
+              Jagir<span className="text-[#E63946]">Khoj</span>
             </span>
-          </div>
+          </Link>
         </div>
 
-        {/* Card */}
-        <div style={{
-          background: 'var(--surface-2)', border: '0.5px solid var(--border)',
-          borderRadius: '12px', padding: '1.5rem'
-        }}>
-          <h1 style={{ fontSize: '18px', fontWeight: 500, color: 'var(--text-primary)', marginBottom: '4px' }}>
+        {/* Auth Card Container */}
+        <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm p-8">
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-white mb-1">
             Welcome back
           </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-            Sign in to your account
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            Sign in to your account to continue
           </p>
 
-          {/* Role toggle */}
-          <div style={{
-            display: 'flex', background: 'var(--surface-1)',
-            borderRadius: '8px', padding: '3px', gap: '3px', marginBottom: '1rem'
-          }}>
+          {/* Role selector Toggle */}
+          <div className="flex bg-gray-100 dark:bg-gray-700/50 rounded-xl p-1 gap-1 mb-6">
             {(['jobseeker', 'employer'] as const).map((r) => (
-              <button key={r} onClick={() => setRole(r)} style={{
-                flex: 1, padding: '7px',
-                background: role === r ? 'var(--surface-2)' : 'transparent',
-                border: role === r ? '0.5px solid var(--border)' : 'none',
-                borderRadius: '6px', fontSize: '13px', fontWeight: 500,
-                color: role === r ? '#E63946' : 'var(--text-secondary)',
-                cursor: 'pointer', transition: 'all 0.15s'
-              }}>
-                {r === 'jobseeker' ? 'Job seeker' : 'Employer'}
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRole(r)}
+                className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all duration-200 cursor-pointer ${
+                  role === r
+                    ? 'bg-white dark:bg-gray-800 text-[#E63946] shadow-sm border border-gray-200/50 dark:border-gray-700'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700'
+                }`}
+              >
+                {r === 'jobseeker' ? 'Job Seeker' : 'Employer'}
               </button>
             ))}
           </div>
 
-          {/* Form */}
-          <form onSubmit={handleLogin}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '1rem' }}>
-              <div>
-                <label style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>
-                  Email
-                </label>
+          {/* Login Form */}
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@email.com"
+                className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">
+                Password
+              </label>
+              <div className="relative">
                 <input
-                  type="email" required value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  placeholder="name@email.com"
-                  style={{ width: '100%' }}
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 pr-10 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
                 />
-              </div>
-              <div>
-                <label style={{ fontSize: '12px', color: 'var(--text-secondary)', display: 'block', marginBottom: '5px' }}>
-                  Password
-                </label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type={showPassword ? 'text' : 'password'} required value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    style={{ width: '100%', paddingRight: '40px' }}
-                  />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} style={{
-                    position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
-                    background: 'none', border: 'none', cursor: 'pointer',
-                    color: 'var(--text-muted)', display: 'flex'
-                  }}>
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
 
-            <button type="submit" disabled={loading} style={{
-              width: '100%', padding: '10px',
-              background: loading ? '#ccc' : '#E63946',
-              color: 'white', border: 'none', borderRadius: '8px',
-              fontSize: '14px', fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer'
-            }}>
-              {loading ? 'Signing in...' : 'Sign in'}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3 bg-[#E63946] hover:bg-[#c1121f] disabled:bg-gray-300 text-white font-medium rounded-xl text-sm transition-all shadow-sm shadow-red-500/10 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {loading ? 'Signing in...' : 'Sign In'}
             </button>
           </form>
 
-          {/* Test accounts */}
-          <div style={{
-            marginTop: '1rem', padding: '10px 12px',
-            background: 'var(--surface-1)', borderRadius: '8px'
-          }}>
-            <p style={{ fontSize: '11px', fontWeight: 500, color: 'var(--text-muted)', marginBottom: '4px' }}>Test accounts</p>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Job seeker: bishwash@test.com / test1234</p>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Employer: worldlink@test.com / test1234</p>
+          {/* Test Accounts Reference Box */}
+          <div className="mt-6 p-4 bg-gray-50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 rounded-xl">
+            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1.5">
+              Available Sandbox Accounts
+            </p>
+            <div className="space-y-1 font-mono text-[10px] text-gray-400 dark:text-gray-500">
+              <p>Job Seeker: <span className="text-gray-600 dark:text-gray-300">bishwash@test.com / test1234</span></p>
+              <p>Employer: <span className="text-gray-600 dark:text-gray-300">worldlink@test.com / test1234</span></p>
+            </div>
           </div>
 
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center', marginTop: '1rem' }}>
+          <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
             Don't have an account?{' '}
-            <Link href="/register" style={{ color: '#E63946', textDecoration: 'none', fontWeight: 500 }}>
+            <Link href="/register" className="text-[#E63946] hover:underline font-semibold">
               Register
             </Link>
           </p>

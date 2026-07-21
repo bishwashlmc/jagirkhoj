@@ -1,274 +1,249 @@
 'use client';
+
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
-import { Menu, X, Briefcase, LogOut, ChevronDown, FileText, Settings } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { Menu, X, Briefcase, LogOut, ChevronDown, FileText, User, Bell, Plus, Sun, Moon } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 
 export default function Navbar() {
+  const { user, logout, loading } = useAuth();
+  const router = useRouter();
+  const currentPath = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [role, setRole] = useState('');
-  const [userName, setUserName] = useState('');
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [currentPath, setCurrentPath] = useState('');
+  
+  // Theme state
+  const [theme, setTheme] = useState('light');
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    const savedRole = localStorage.getItem('role');
-    const userId = localStorage.getItem('user_id');
-    setCurrentPath(window.location.pathname);
-
-    if (token) {
-      setIsLoggedIn(true);
-      setRole(savedRole || '');
-      if (userId) fetchUserName(savedRole || '', userId);
-    }
-
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+
+    // Initialize Theme
+    if (typeof window !== 'undefined') {
+      const savedTheme = localStorage.getItem('theme') || 'light';
+      setTheme(savedTheme);
+      if (savedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+    }
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
-  const fetchUserName = async (userRole: string, uid: string) => {
-    try {
-      const url = userRole === 'employer'
-        ? `http://127.0.0.1:8000/employers/${uid}`
-        : `http://127.0.0.1:8000/users/${uid}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const name = userRole === 'employer' ? data.company_name : data.full_name;
-      setUserName(name || '');
-    } catch (err) {
-      console.error('Failed to fetch name');
+  // Toggle dark/light theme
+  const toggleTheme = () => {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    localStorage.setItem('theme', nextTheme);
+    if (nextTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
     }
   };
 
-  const getInitials = (name: string) => {
+  const getInitials = () => {
+    if (!user) return '?';
+    const name = user.role === 'employer' ? user.company_name : user.full_name;
     if (!name) return '?';
     return name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase();
   };
 
-  const handleLogout = () => {
-    localStorage.clear();
-    window.location.href = '/';
+  const getUserDisplayName = () => {
+    if (!user) return '';
+    const name = user.role === 'employer' ? user.company_name : user.full_name;
+    if (!name) return '';
+    return name.split(' ')[0];
   };
 
   const isActive = (path: string) => currentPath === path;
 
   return (
-    <nav className={`sticky top-0 z-50 transition-all duration-300 ${scrolled ? 'shadow-md' : ''}`}
-      style={{ background: 'var(--surface-2)', borderBottom: '0.5px solid var(--border)' }}>
+    <nav className={`sticky top-0 z-50 bg-white dark:bg-gray-800 border-b border-gray-200/85 dark:border-gray-750 transition-all duration-300 ${scrolled ? 'shadow-xs py-1' : 'py-2'}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-14">
 
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2">
-            <div style={{ background: '#E63946', borderRadius: '8px', padding: '6px', display: 'flex' }}>
-              <Briefcase size={16} color="white" />
+          {/* Logo Brand */}
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="bg-[#E63946] rounded-lg p-1.5 flex items-center justify-center group-hover:bg-[#c1121f] transition-colors">
+              <Briefcase size={16} className="text-white" />
             </div>
-            <span style={{ fontSize: '15px', fontWeight: 500, color: 'var(--text-primary)' }}>
-              Jagir<span style={{ color: '#E63946' }}>Khoj</span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 400, marginLeft: '4px' }}>Nepal</span>
+            <span className="text-base font-semibold text-gray-900 dark:text-white">
+              Jagir<span className="text-[#E63946]">Khoj</span>
+              <span className="text-[10px] text-gray-400 dark:text-gray-500 font-normal ml-1">Nepal</span>
             </span>
           </Link>
 
-          {/* Desktop Menu */}
+          {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-6">
-            {role !== 'employer' && (
-              <Link href="/jobs" style={{
-                fontSize: '13px',
-                fontWeight: 500,
-                color: isActive('/jobs') ? '#E63946' : 'var(--text-secondary)',
-                borderBottom: isActive('/jobs') ? '2px solid #E63946' : '2px solid transparent',
-                paddingBottom: '2px',
-                transition: 'all 0.15s'
-              }}>
-                Browse jobs
+            {(!user || user.role !== 'employer') && (
+              <Link 
+                href="/jobs" 
+                className={`text-xs font-semibold transition-colors ${
+                  isActive('/jobs') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                }`}
+              >
+                Browse Jobs
+              </Link>
+            )}
+            
+            {(!user || user.role !== 'employer') && (
+              <Link 
+                href="/career-guide" 
+                className={`text-xs font-semibold transition-colors ${
+                  isActive('/career-guide') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                }`}
+              >
+                Career Guide
               </Link>
             )}
 
-            {!isLoggedIn ? (
-              <>
-                <Link href="/login" style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+            {/* Interactive Theme Switcher Button */}
+            <button
+              onClick={toggleTheme}
+              className="p-2 text-gray-500 hover:text-[#E63946] dark:text-gray-400 dark:hover:text-red-400 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all"
+              aria-label="Toggle dark mode"
+            >
+              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            </button>
+
+            {loading ? (
+              <div className="w-20 h-6 bg-gray-150 dark:bg-gray-700 animate-pulse rounded-lg"></div>
+            ) : !user ? (
+              <div className="flex items-center gap-4">
+                <Link href="/login" className="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-gray-900 transition-colors">
                   Sign in
                 </Link>
-                <Link href="/register" style={{
-                  fontSize: '13px',
-                  background: '#E63946',
-                  color: 'white',
-                  padding: '7px 16px',
-                  borderRadius: '8px',
-                  fontWeight: 500,
-                  textDecoration: 'none'
-                }}>
-                  Get started
+                <Link href="/register?role=employer" className="text-xs font-semibold px-4 py-2 border border-[#E63946] text-[#E63946] hover:bg-red-50/50 rounded-lg transition-colors flex items-center gap-1">
+                  <Plus size={12} /> Post a Job
                 </Link>
-              </>
+                <Link href="/register?role=jobseeker" className="text-xs font-semibold px-4 py-2 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-lg transition-colors">
+                  Join as Candidate
+                </Link>
+              </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                {/* Notification bell */}
-                <button style={{
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  position: 'relative'
-                }}>
-                  🔔
-                  <span style={{
-                    position: 'absolute',
-                    top: '-2px',
-                    right: '-2px',
-                    width: '8px',
-                    height: '8px',
-                    background: '#E63946',
-                    borderRadius: '50%',
-                    border: '1.5px solid var(--surface-2)'
-                  }}></span>
+              <div className="flex items-center gap-4">
+                
+                {/* Notification Bell */}
+                <button className="relative p-1.5 text-gray-400 hover:text-gray-500 dark:hover:text-gray-300 rounded-lg cursor-pointer">
+                  <Bell size={18} />
+                  <span className="absolute top-1 right-1 w-2 h-2 bg-[#E63946] rounded-full ring-2 ring-white dark:ring-gray-800"></span>
                 </button>
 
-                {/* Avatar dropdown */}
-                <div style={{ position: 'relative' }}>
+                {/* Profile Interactive Dropdown */}
+                <div className="relative" ref={dropdownRef}>
                   <button
                     onClick={() => setDropdownOpen(!dropdownOpen)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      background: 'var(--surface-1)',
-                      border: '0.5px solid var(--border)',
-                      borderRadius: '8px',
-                      padding: '6px 12px',
-                      cursor: 'pointer'
-                    }}
+                    className="flex items-center gap-2 bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-750 px-3 py-1.5 rounded-xl cursor-pointer hover:bg-gray-100 transition-colors"
                   >
-                    <div style={{
-                      width: '24px',
-                      height: '24px',
-                      borderRadius: '50%',
-                      background: '#FCEBEB',
-                      color: '#A32D2D',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: '10px',
-                      fontWeight: 500,
-                      flexShrink: 0
-                    }}>
-                      {getInitials(userName)}
+                    <div className="w-6 h-6 rounded-full bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 flex items-center justify-center text-[10px] font-semibold border border-red-100 dark:border-red-500/10">
+                      {getInitials()}
                     </div>
-                    <span style={{ fontSize: '13px', color: 'var(--text-primary)', fontWeight: 500 }}>
-                      {userName ? userName.split(' ')[0] : role}
+                    <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
+                      {getUserDisplayName() || user.role}
                     </span>
-                    <ChevronDown size={14} color="var(--text-muted)" />
+                    <ChevronDown size={12} className="text-gray-400" />
                   </button>
 
+                  {/* Dropdown Menu Overlay */}
                   {dropdownOpen && (
-                    <div style={{
-                      position: 'absolute',
-                      right: 0,
-                      top: 'calc(100% + 8px)',
-                      width: '200px',
-                      background: 'var(--surface-2)',
-                      border: '0.5px solid var(--border)',
-                      borderRadius: '12px',
-                      padding: '8px',
-                      zIndex: 100,
-                      boxShadow: '0 4px 16px rgba(0,0,0,0.08)'
-                    }}>
-                      {/* User info */}
-                      <div style={{ padding: '8px 12px 10px', borderBottom: '0.5px solid var(--border)', marginBottom: '6px' }}>
-                        <p style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)' }}>{userName}</p>
-                        <p style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'capitalize' }}>{role}</p>
+                    <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-1.5 z-50">
+                      <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700 mb-1.5">
+                        <p className="text-xs font-bold text-gray-900 dark:text-white truncate text-ellipsis overflow-hidden">
+                          {user.role === 'employer' ? user.company_name : user.full_name}
+                        </p>
+                        <p className="text-[10px] text-gray-400 dark:text-gray-500 capitalize">{user.role}</p>
                       </div>
 
-                      <Link href="/dashboard" onClick={() => setDropdownOpen(false)} style={{
-                        display: 'flex', alignItems: 'center', gap: '8px',
-                        padding: '8px 12px', borderRadius: '6px', color: 'var(--text-primary)',
-                        fontSize: '13px', textDecoration: 'none'
-                      }}
-                        className="hover:bg-gray-50">
+                      <Link href="/dashboard" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
                         📊 Dashboard
                       </Link>
 
-                      <Link href="/profile" onClick={() => setDropdownOpen(false)} style={{
-                        display: 'flex', alignItems: 'center', gap: '8px',
-                        padding: '8px 12px', borderRadius: '6px', color: 'var(--text-primary)',
-                        fontSize: '13px', textDecoration: 'none'
-                      }}>
-                        <Settings size={14} /> Profile & settings
+                      <Link href="/profile" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                        <User size={13} /> Edit Profile
                       </Link>
 
-                      {role === 'employer' && (
+                      {user.role === 'employer' && (
                         <>
-                          <Link href="/post-job" onClick={() => setDropdownOpen(false)} style={{
-                            display: 'flex', alignItems: 'center', gap: '8px',
-                            padding: '8px 12px', borderRadius: '6px', color: 'var(--text-primary)',
-                            fontSize: '13px', textDecoration: 'none'
-                          }}>
-                            <Briefcase size={14} /> Post a job
+                          <Link href="/post-job" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                            <Briefcase size={13} /> Post a Job
                           </Link>
-                          <Link href="/employer/applications" onClick={() => setDropdownOpen(false)} style={{
-                            display: 'flex', alignItems: 'center', gap: '8px',
-                            padding: '8px 12px', borderRadius: '6px', color: 'var(--text-primary)',
-                            fontSize: '13px', textDecoration: 'none'
-                          }}>
-                            <FileText size={14} /> Applications
+                          <Link href="/employer/applications" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                            <FileText size={13} /> View Applications
                           </Link>
                         </>
                       )}
 
-                      <div style={{ borderTop: '0.5px solid var(--border)', marginTop: '6px', paddingTop: '6px' }}>
-                        <button onClick={handleLogout} style={{
-                          display: 'flex', alignItems: 'center', gap: '8px',
-                          padding: '8px 12px', borderRadius: '6px', color: '#A32D2D',
-                          fontSize: '13px', background: 'none', border: 'none',
-                          cursor: 'pointer', width: '100%'
-                        }}>
-                          <LogOut size={14} /> Sign out
+                      <div className="border-t border-gray-100 dark:border-gray-700 mt-1.5 pt-1.5">
+                        <button onClick={logout} className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#E63946] hover:bg-red-50/50 dark:hover:bg-red-500/10 rounded-lg text-left cursor-pointer">
+                          <LogOut size={13} /> Sign out
                         </button>
                       </div>
                     </div>
                   )}
                 </div>
+
               </div>
             )}
           </div>
 
-          {/* Mobile toggle */}
-          <button className="md:hidden" onClick={() => setIsOpen(!isOpen)}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-primary)' }}>
-            {isOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
+          {/* Mobile responsive toggle */}
+          <div className="flex items-center gap-2 md:hidden">
+            <button onClick={toggleTheme} className="p-2 text-gray-500 dark:text-gray-300">
+              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            </button>
+            <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-300 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
+              {isOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
         </div>
 
-        {/* Mobile Menu */}
+        {/* Mobile Sidebar Menu */}
         {isOpen && (
-          <div style={{ borderTop: '0.5px solid var(--border)', padding: '12px 0' }}
-            className="md:hidden flex flex-col gap-2">
-            {role !== 'employer' && (
-              <Link href="/jobs" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>
-                Browse jobs
+          <div className="md:hidden py-3 border-t border-gray-100 dark:border-gray-700 flex flex-col gap-2">
+            {(!user || user.role !== 'employer') && (
+              <Link href="/jobs" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                Browse Jobs
               </Link>
             )}
-            {!isLoggedIn ? (
+            {(!user || user.role !== 'employer') && (
+              <Link href="/career-guide" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                Career Guide
+              </Link>
+            )}
+            {!user ? (
               <>
-                <Link href="/login" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>Sign in</Link>
-                <Link href="/register" style={{ fontSize: '14px', color: '#E63946', padding: '8px 0', fontWeight: 500 }}>Get started</Link>
+                <Link href="/login" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Sign in</Link>
+                <Link href="/register?role=employer" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-[#E63946] py-1.5">Post a Job</Link>
+                <Link href="/register?role=jobseeker" onClick={() => setIsOpen(false)} className="text-xs font-bold text-[#E63946] py-1.5">Join as Candidate</Link>
               </>
             ) : (
               <>
-                <Link href="/dashboard" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>Dashboard</Link>
-                <Link href="/profile" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>Profile</Link>
-                {role === 'employer' && (
+                <Link href="/dashboard" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Dashboard</Link>
+                <Link href="/profile" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">My Profile</Link>
+                {user.role === 'employer' && (
                   <>
-                    <Link href="/post-job" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>Post a job</Link>
-                    <Link href="/employer/applications" style={{ fontSize: '14px', color: 'var(--text-primary)', padding: '8px 0' }}>Applications</Link>
+                    <Link href="/post-job" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Post a Job</Link>
+                    <Link href="/employer/applications" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Applications</Link>
                   </>
                 )}
-                <button onClick={handleLogout} style={{ fontSize: '14px', color: '#A32D2D', padding: '8px 0', background: 'none', border: 'none', textAlign: 'left', cursor: 'pointer' }}>
+                <button onClick={() => { logout(); setIsOpen(false); }} className="text-xs font-bold text-[#E63946] py-1.5 text-left cursor-pointer">
                   Sign out
                 </button>
               </>

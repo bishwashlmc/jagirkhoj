@@ -1,11 +1,24 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Brand Theme Colors */
   --primary: #E63946;
   --primary-dark: #c1121f;
   --secondary: #1D3557;
   --accent: #457B9D;
   --light: #F1FAEE;
+
+  /* Semantic Layout Color Tokens */
+  --surface-0: #f8f9fa;
+  --surface-1: #f1f3f5;
+  --surface-2: #ffffff;
+  --border: #dee2e6;
+  --border-strong: #ced4da;
+  --text-primary: #212529;
+  --text-secondary: #495057;
+  --text-muted: #6c757d;
 }
 
 * {
@@ -14,7 +27,8 @@
 
 body {
   font-family: 'Inter', sans-serif;
-  background-color: #f8f9fa;
+  background-color: var(--surface-0);
+  color: var(--text-primary);
 }
 
 .gradient-bg {
@@ -34,4 +48,31 @@ body {
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.2);
+}
+/* Smooth color & layout transitions for Theme Toggling */
+* {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  transition-duration: 200ms;
+}
+/* Shimmer Shimmer effect for skeleton loading cards */
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.shimmer-bg {
+  background: linear-gradient(90deg, #f1f3f5 25%, #e9ecef 50%, #f1f3f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
+}
+
+.dark .shimmer-bg {
+  background: linear-gradient(90deg, #1f2937 25%, #374151 50%, #1f2937 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite linear;
 }

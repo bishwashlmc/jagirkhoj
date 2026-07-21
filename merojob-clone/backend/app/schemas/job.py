@@ -12,6 +12,7 @@ class JobCreate(BaseModel):
     salary_max: Optional[int] = None
     description: str
     deadline: datetime
+    screening_questions: List[str] = [] # Added
 
 class JobResponse(BaseModel):
     id: str

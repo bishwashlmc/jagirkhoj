@@ -1,5 +1,5 @@
 from beanie import Document
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -17,7 +17,8 @@ class Job(Document):
     deadline: datetime
     is_active: bool = True
     views: int = 0
-    created_at: datetime = datetime.now()
+    screening_questions: List[str] = [] # Added: For screening questionnaires
+    created_at: datetime = Field(default_factory=datetime.now)
 
     class Settings:
         name = "jobs"

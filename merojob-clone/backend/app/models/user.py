@@ -1,5 +1,5 @@
 from beanie import Document
-from pydantic import EmailStr
+from pydantic import EmailStr, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -13,8 +13,7 @@ class User(Document):
     education: Optional[str] = None
     cv_url: Optional[str] = None
     is_active: bool = True
-    created_at: datetime = datetime.now()
+    created_at: datetime = Field(default_factory=datetime.now)
 
     class Settings:
         name = "users"
-        

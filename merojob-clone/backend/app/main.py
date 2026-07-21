@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from contextlib import asynccontextmanager
 from app.routes.auth import router as auth_router
@@ -7,6 +8,11 @@ from app.routes.jobs import router as jobs_router
 from app.routes.applications import router as applications_router
 from app.routes.employers import router as employers_router
 from app.routes.users import router as users_router
+import os
+
+# Corrected: Create the directories immediately during import time
+# so that Starlette can locate the folder during instantiation.
+os.makedirs("static/uploads", exist_ok=True)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -28,6 +34,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Serves files inside the static folder (like PDFs) publicly
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 app.include_router(auth_router)
 app.include_router(jobs_router)
