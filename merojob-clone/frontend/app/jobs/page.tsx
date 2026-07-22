@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { Search, MapPin, Briefcase, Clock, SlidersHorizontal, CheckCircle, X, Sliders } from 'lucide-react';
+import { Search, MapPin, Briefcase, Clock, SlidersHorizontal, CheckCircle, X, Sliders, ChevronRight } from 'lucide-react';
 import { api } from '@/lib/api';
-import { useDebounce } from '@/lib/hooks'; // Imported our custom hook
+import { useDebounce } from '@/lib/hooks';
+import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
 interface Job {
@@ -35,9 +36,8 @@ function JobsContent() {
   const [appliedJobIds, setAppliedJobIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Upgraded: Split search into separate "typing" state and "debounced" filter state
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
-  const debouncedSearch = useDebounce(searchInput, 300); // 300ms throttle delay
+  const debouncedSearch = useDebounce(searchInput, 300);
 
   const [category, setCategory] = useState(searchParams.get('category') || 'All');
   const [location, setLocation] = useState(searchParams.get('location') || 'All');
@@ -65,6 +65,18 @@ function JobsContent() {
     if (userId) fetchAppliedJobIds(userId);
   }, []);
 
+  useEffect(() => {
+    if (loading) return;
+
+    const params = new URLSearchParams();
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    if (category !== 'All') params.set('category', category);
+    if (location !== 'All') params.set('location', location);
+    if (jobType !== 'All') params.set('jobType', jobType);
+
+    router.replace(`/jobs?${params.toString()}`, { scroll: false });
+  }, [debouncedSearch, category, location, jobType, loading]);
+
   const fetchJobs = async () => {
     try {
       setLoading(true);
@@ -90,7 +102,6 @@ function JobsContent() {
     }
   };
 
-  // Upgraded: Memoized filter now listens to debouncedSearch instead of rapid keystrokes [1]
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
       const matchSearch = debouncedSearch === '' ||
@@ -144,12 +155,12 @@ function JobsContent() {
         <div className="hidden lg:block lg:col-span-1 space-y-6">
           <div className="bg-white dark:bg-gray-800 border border-gray-200/70 dark:border-gray-700 rounded-2xl p-6 shadow-xs sticky top-20">
             <div className="flex items-center justify-between pb-4 border-b border-gray-100 dark:border-gray-700 mb-4">
-              <span className="text-sm font-bold text-gray-950 dark:text-white flex items-center gap-1.5">
+              <span className="text-sm font-bold text-gray-955 dark:text-white flex items-center gap-1.5">
                 <SlidersHorizontal size={16} /> Filters
               </span>
               <button 
                 onClick={clearFilters}
-                className="text-xs text-gray-400 hover:text-[#E63946] dark:text-gray-500 dark:hover:text-red-400 font-semibold cursor-pointer transition-colors"
+                className="text-xs text-gray-400 hover:text-[#E63946] dark:text-gray-555 dark:hover:text-red-400 font-semibold cursor-pointer transition-colors border-0 bg-transparent p-0"
               >
                 Clear All
               </button>
@@ -163,10 +174,20 @@ function JobsContent() {
                 <input
                   type="text"
                   placeholder="Title, skills, or company"
-                  value={searchInput} // Bind to fast-updating typing state
+                  value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="w-full text-xs border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-white rounded-xl pl-9 pr-4 py-2.5 outline-none focus:ring-1 focus:ring-red-500/20 focus:border-[#E63946] transition-all"
+                  className="w-full text-xs border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-white rounded-xl pl-9 pr-9 py-2.5 outline-none focus:ring-1 focus:ring-red-500/20 focus:border-[#E63946] transition-all"
                 />
+                
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer border-0 bg-transparent p-0"
+                  >
+                    <X size={14} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -190,7 +211,7 @@ function JobsContent() {
               <select
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full text-xs border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-850 dark:text-white rounded-xl px-3 py-2.5 outline-none focus:border-[#E63946]"
+                className="w-full text-xs border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-855 dark:text-white rounded-xl px-3 py-2.5 outline-none focus:border-[#E63946]"
               >
                 {LOCATIONS.map(loc => (
                   <option key={loc} value={loc}>{loc}</option>
@@ -206,7 +227,7 @@ function JobsContent() {
                   <button
                     key={type}
                     onClick={() => setJobType(type)}
-                    className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer ${
+                    className={`w-full text-left px-3 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer border-0 ${
                       jobType === type
                         ? 'bg-red-50 dark:bg-red-500/10 text-[#E63946] dark:text-red-400 font-semibold'
                         : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-900/40'
@@ -224,24 +245,20 @@ function JobsContent() {
         <div className="lg:hidden mb-4">
           <button
             onClick={() => setShowMobileFilters(true)}
-            className="w-full flex items-center justify-center gap-2 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-semibold text-gray-700 dark:text-white cursor-pointer hover:bg-gray-50 transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-semibold text-gray-700 dark:text-white cursor-pointer hover:bg-gray-50 transition-colors border-0"
           >
             <Sliders size={16} /> Filter & Search Listings
           </button>
         </div>
 
-        {/* Listings column with Shimmer Skeletons */}
+        {/* Listings column */}
         <div className="lg:col-span-3">
           {loading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="p-5 md:p-6 bg-white dark:bg-gray-800 border border-gray-200/70 dark:border-gray-750 rounded-2xl shadow-xs">
+                <div key={i} className="p-5 md:p-6 bg-white dark:bg-gray-800 border border-gray-200/70 dark:border-gray-750 rounded-2xl shadow-xs animate-pulse">
                   <div className="flex flex-col sm:flex-row items-start gap-4">
-                    
-                    {/* Avatar Skeleton */}
                     <div className="w-12 h-12 rounded-xl shrink-0 shimmer-bg"></div>
-
-                    {/* Content Skeletons */}
                     <div className="flex-1 w-full space-y-4">
                       <div className="flex justify-between items-start gap-4">
                         <div className="space-y-2 w-1/2">
@@ -250,21 +267,16 @@ function JobsContent() {
                         </div>
                         <div className="h-4 rounded-md shimmer-bg w-20"></div>
                       </div>
-
-                      {/* Badge skeletons */}
                       <div className="flex gap-2">
                         <div className="h-5 w-16 rounded-full shimmer-bg"></div>
                         <div className="h-5 w-16 rounded-full shimmer-bg"></div>
                         <div className="h-5 w-20 rounded-full shimmer-bg"></div>
                       </div>
-
-                      {/* Footer line */}
                       <div className="flex justify-between items-center pt-3 border-t border-gray-50 dark:border-gray-755">
                         <div className="h-3 rounded-md shimmer-bg w-24"></div>
                         <div className="h-5 rounded-full shimmer-bg w-20"></div>
                       </div>
                     </div>
-
                   </div>
                 </div>
               ))}
@@ -272,114 +284,135 @@ function JobsContent() {
           ) : filteredJobs.length === 0 ? (
             <div className="text-center py-20 bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl">
               <p className="text-4xl mb-4">🔍</p>
-              <h3 className="text-lg font-bold text-gray-800 dark:text-white">No active listings match your parameters</h3>
-              <p className="text-sm text-gray-400 dark:text-gray-500 mt-1 max-w-sm mx-auto">
+              <h3 className="text-lg font-bold text-gray-800 dark:text-white">No active vacancies match your parameters</h3>
+              <p className="text-sm text-gray-400 dark:text-gray-555 mt-1 max-w-sm mx-auto">
                 Try widening your filters or clearing search terms to discover open vacancies.
               </p>
               <button 
                 onClick={clearFilters}
-                className="mt-5 text-xs font-semibold px-4 py-2 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-lg transition-colors cursor-pointer"
+                className="mt-5 text-xs font-semibold px-4 py-2 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-lg transition-colors cursor-pointer border-0"
               >
                 Reset Filters
               </button>
             </div>
           ) : (
-            <div className="space-y-4">
-              {filteredJobs.map((job) => {
-                const isApplied = appliedJobIds.includes(job.id);
-                const initials = job.company_name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
-                
-                const avatarBgStyles = [
-                  'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20',
-                  'bg-purple-50 text-purple-600 border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20',
-                  'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',
-                  'bg-pink-50 text-pink-600 border-pink-100 dark:bg-pink-500/10 dark:text-pink-400 dark:border-pink-500/20'
-                ];
-                const avatarStyle = avatarBgStyles[job.company_name.length % avatarBgStyles.length];
+            <motion.div layout className="space-y-4">
+              <AnimatePresence mode="popLayout">
+                {filteredJobs.map((job) => {
+                  const isApplied = appliedJobIds.includes(job.id);
+                  const initials = job.company_name.split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase();
+                  
+                  const avatarBgStyles = [
+                    'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20',
+                    'bg-purple-50 text-purple-600 border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20',
+                    'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20',
+                    'bg-pink-50 text-pink-600 border-pink-100 dark:bg-pink-500/10 dark:text-pink-400 dark:border-pink-500/20'
+                  ];
+                  const avatarStyle = avatarBgStyles[job.company_name.length % avatarBgStyles.length];
 
-                return (
-                  <Link href={`/jobs/${job.id}`} key={job.id} className="block group">
-                    <div className={`p-5 md:p-6 bg-white dark:bg-gray-800 border dark:border-gray-750 rounded-2xl shadow-xs transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 ${
-                      isApplied 
-                        ? 'border-green-300 dark:border-green-900/60 bg-green-50/10 dark:bg-green-950/5' 
-                        : 'border-gray-200/70 hover:border-red-300 dark:hover:border-red-500/30'
-                    }`}>
-                      <div className="flex flex-col sm:flex-row items-start gap-4">
-                        
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border shadow-xs ${avatarStyle}`}>
-                          {initials}
-                        </div>
+                  return (
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      transition={{ duration: 0.2 }}
+                      key={job.id}
+                      className="block group" // Uses tailwind group selector
+                    >
+                      <Link href={`/jobs/${job.id}`}>
+                        {/* Upgraded: Added relative physical shifting, smooth shadow transition and hover border outlines */}
+                        <div className={`p-5 md:p-6 bg-white dark:bg-gray-800 border dark:border-gray-755 rounded-2xl shadow-xs transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 ${
+                          isApplied 
+                            ? 'border-green-300 dark:border-green-900/60 bg-green-50/10 dark:bg-green-950/5' 
+                            : 'border-gray-200/70 hover:border-red-300 dark:hover:border-red-500/30'
+                        }`}>
+                          <div className="flex flex-col sm:flex-row items-start gap-4">
+                            
+                            {/* Upgraded: Avatar smoothly scales on card group hover */}
+                            <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 border shadow-xs transition-transform duration-300 group-hover:scale-105 ${avatarStyle}`}>
+                              {initials}
+                            </div>
 
-                        <div className="flex-1 min-w-0 w-full">
-                          
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2 mb-1">
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-[#E63946] dark:group-hover:text-red-400 transition-colors truncate">
-                                  {job.title}
-                                </h3>
-                                {isApplied && (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200/40">
-                                    <CheckCircle size={10} /> Applied
+                            <div className="flex-1 min-w-0 w-full">
+                              
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                                    <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-[#E63946] dark:group-hover:text-red-400 transition-colors truncate">
+                                      {job.title}
+                                    </h3>
+                                    {isApplied && (
+                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-green-50 dark:bg-green-500/10 text-green-700 dark:text-green-400 border border-green-200/40">
+                                        <CheckCircle size={10} /> Applied
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-sm text-gray-500 dark:text-gray-400 font-semibold">{job.company_name}</p>
+                                </div>
+
+                                <div className="sm:text-right shrink-0">
+                                  {job.salary_min ? (
+                                    <>
+                                      <p className="text-sm font-bold text-green-600 dark:text-green-400">
+                                        Rs. {job.salary_min.toLocaleString()}
+                                      </p>
+                                      <p className="text-[10px] text-gray-400 dark:text-gray-555 font-medium">
+                                        {job.salary_max ? `to Rs. ${job.salary_max.toLocaleString()}` : ''} / month
+                                      </p>
+                                    </>
+                                  ) : (
+                                    <p className="text-xs font-semibold text-gray-400 dark:text-gray-550 italic">Salary Negotiable</p>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Upgraded: Skills scale subtly on individual hover */}
+                              <div className="flex flex-wrap gap-1.5 mb-4 mt-2">
+                                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-455 border border-red-100/50 dark:border-red-500/10">
+                                  {job.category}
+                                </span>
+                                <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-455 border border-blue-100/50 dark:border-blue-500/10">
+                                  {job.job_type}
+                                </span>
+                                {job.skills.slice(0, 3).map((skill: string) => (
+                                  <span key={skill} className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-gray-50 dark:bg-gray-900 hover:bg-gray-100 text-gray-600 dark:text-gray-400 border border-gray-200/50 dark:border-gray-700/50 transition-colors">
+                                    {skill}
+                                  </span>
+                                ))}
+                                {job.skills.length > 3 && (
+                                  <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-550 border border-gray-200/50 dark:border-gray-700/50">
+                                    +{job.skills.length - 3}
                                   </span>
                                 )}
                               </div>
-                              <p className="text-sm text-gray-500 dark:text-gray-400 font-semibold">{job.company_name}</p>
-                            </div>
 
-                            <div className="sm:text-right shrink-0">
-                              {job.salary_min ? (
-                                <>
-                                  <p className="text-sm font-bold text-green-600 dark:text-green-400">
-                                    Rs. {job.salary_min.toLocaleString()}
-                                  </p>
-                                  <p className="text-[10px] text-gray-400 dark:text-gray-500 font-medium">
-                                    {job.salary_max ? `to Rs. ${job.salary_max.toLocaleString()}` : ''} / month
-                                  </p>
-                                </>
-                              ) : (
-                                <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 italic">Salary Negotiable</p>
-                              )}
+                              <div className="flex flex-wrap items-center justify-between pt-3 border-t border-gray-50 dark:border-gray-755 gap-y-2">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 dark:text-gray-500">
+                                  <span className="flex items-center gap-1">📍 {job.location}</span>
+                                  <span className="flex items-center gap-1">👁 {job.views} views</span>
+                                </div>
+                                
+                                {/* Upgraded: Chevron slides smoothly right on card group hover */}
+                                <div className="flex items-center gap-1 text-[11px] font-semibold">
+                                  <span className={`px-3 py-1 rounded-full flex items-center gap-1 shrink-0 ${getDaysLeftColor(job.deadline)}`}>
+                                    <Clock size={11} /> {getDaysLeft(job.deadline)}
+                                  </span>
+                                  {!isApplied && (
+                                    <ChevronRight size={14} className="text-gray-400 dark:text-gray-550 transform transition-transform duration-200 group-hover:translate-x-1" />
+                                  )}
+                                </div>
+                              </div>
+
                             </div>
                           </div>
-
-                          <div className="flex flex-wrap gap-1.5 mb-4 mt-2">
-                            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-455 border border-red-100/50 dark:border-red-500/10">
-                              {job.category}
-                            </span>
-                            <span className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-450 border border-blue-100/50 dark:border-blue-500/10">
-                              {job.job_type}
-                            </span>
-                            {job.skills.slice(0, 3).map((skill: string) => (
-                              <span key={skill} className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200/50 dark:border-gray-700/50">
-                                {skill}
-                              </span>
-                            ))}
-                            {job.skills.length > 3 && (
-                              <span className="text-[10px] font-medium px-2.5 py-0.5 rounded-full bg-gray-50 dark:bg-gray-900 text-gray-400 dark:text-gray-500 border border-gray-200/50 dark:border-gray-700/50">
-                                +{job.skills.length - 3}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between pt-3 border-t border-gray-50 dark:border-gray-750 gap-y-2">
-                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-400 dark:text-gray-500">
-                              <span className="flex items-center gap-1">📍 {job.location}</span>
-                              <span className="flex items-center gap-1">👁 {job.views} views</span>
-                            </div>
-                            
-                            <span className={`text-[11px] font-semibold px-3 py-1 rounded-full flex items-center gap-1 shrink-0 ${getDaysLeftColor(job.deadline)}`}>
-                              <Clock size={11} /> {getDaysLeft(job.deadline)}
-                            </span>
-                          </div>
-
                         </div>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+                      </Link>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </motion.div>
           )}
         </div>
 
@@ -396,7 +429,7 @@ function JobsContent() {
                 </span>
                 <button 
                   onClick={() => setShowMobileFilters(false)}
-                  className="p-1 text-gray-400 dark:text-gray-500 hover:text-gray-600 cursor-pointer"
+                  className="p-1 text-gray-400 dark:text-gray-555 hover:text-gray-600 cursor-pointer border-0 bg-transparent p-0"
                 >
                   <X size={20} />
                 </button>
@@ -405,45 +438,56 @@ function JobsContent() {
               <div className="space-y-4">
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Search Keyword</label>
-                  <input
-                    type="text"
-                    placeholder="Title, skills, or company"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    className="w-full text-sm border border-gray-250 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-white rounded-xl px-3 py-2.5 outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Title, skills, or company"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      className="w-full text-sm border border-gray-250 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-white rounded-xl pl-3 pr-9 py-2.5 outline-none"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchInput('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer border-0 bg-transparent p-0"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Category</label>
+                  <label className="text-xs font-bold text-gray-500 dark:text-gray-455 uppercase">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full text-sm border border-gray-255 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-850 dark:text-white rounded-xl px-3 py-2.5 outline-none"
+                    className="w-full text-sm border border-gray-255 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-850 dark:text-white rounded-xl px-3 py-2.5 outline-none"
                   >
                     {CATEGORIES.map(cat => <option key={cat}>{cat}</option>)}
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Location</label>
+                  <label className="text-xs font-bold text-gray-500 dark:text-gray-455 uppercase">Location</label>
                   <select
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full text-sm border border-gray-255 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-850 dark:text-white rounded-xl px-3 py-2.5 outline-none"
+                    className="w-full text-sm border border-gray-255 dark:border-gray-750 bg-white dark:bg-gray-900 text-gray-855 dark:text-white rounded-xl px-3 py-2.5 outline-none"
                   >
                     {LOCATIONS.map(loc => <option key={loc}>{loc}</option>)}
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase block mb-1">Job Type</label>
+                  <label className="text-xs font-bold text-gray-500 dark:text-gray-455 uppercase block mb-1">Job Type</label>
                   <div className="grid grid-cols-2 gap-1.5">
                     {JOB_TYPES.map(type => (
                       <button
                         key={type}
                         onClick={() => setJobType(type)}
-                        className={`py-2 text-xs font-semibold rounded-lg text-center cursor-pointer ${
+                        className={`py-2 text-xs font-semibold rounded-lg text-center cursor-pointer border-0 ${
                           jobType === type
                             ? 'bg-red-500 text-white'
                             : 'bg-gray-150 dark:bg-gray-700 text-gray-600 dark:text-gray-450'
@@ -460,13 +504,13 @@ function JobsContent() {
             <div className="flex gap-3 pt-6 border-t border-gray-150 dark:border-gray-700 mt-6">
               <button 
                 onClick={clearFilters}
-                className="flex-1 py-3 border border-gray-250 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400 cursor-pointer"
+                className="flex-1 py-3 border border-gray-250 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400 cursor-pointer border-0 bg-transparent"
               >
                 Reset All
               </button>
               <button 
                 onClick={() => setShowMobileFilters(false)}
-                className="flex-1 py-3 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-xl text-xs font-bold cursor-pointer"
+                className="flex-1 py-3 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-xl text-xs font-bold cursor-pointer border-0"
               >
                 Apply Filters
               </button>

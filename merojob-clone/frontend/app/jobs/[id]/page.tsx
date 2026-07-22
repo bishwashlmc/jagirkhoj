@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { MapPin, Briefcase, Clock, DollarSign, Users, ArrowLeft, CheckCircle, HelpCircle } from 'lucide-react';
+import { MapPin, Briefcase, Clock, DollarSign, Users, ArrowLeft, CheckCircle, FileText, Check, ChevronRight, ChevronLeft, User } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import toast from 'react-hot-toast';
@@ -21,35 +21,29 @@ interface Job {
   deadline: string;
   description: string;
   views: number;
-  screening_questions?: string[]; // Added
+  screening_questions?: string[];
   created_at: string;
 }
 
 export default function JobDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = React.use(params);
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, logout, loading: authLoading } = useAuth();
+  
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [showApplyForm, setShowApplyForm] = useState(false);
+  
+  const [currentStep, setCurrentStep] = useState(1);
   const [coverLetter, setCoverLetter] = useState('');
   const [cvUrl, setCvUrl] = useState('');
-  
-  // Point 5: Screening answers state
   const [answers, setAnswers] = useState<Record<string, string>>({});
   
-  // Point 7: Mock Google Login State
   const [googleLoading, setGoogleLoading] = useState(false);
-
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState(false);
 
   useEffect(() => {
-    if (user && user.role === 'employer') {
-      toast.error('Employers cannot browse jobs!');
-      router.push('/dashboard');
-      return;
-    }
     fetchJob();
     if (user && user.role === 'jobseeker') fetchUserProfileCV();
   }, [user]);
@@ -76,19 +70,40 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     }
   };
 
-  // Point 7: Interactive Google OAuth Trigger Mock
   const handleGoogleMockLogin = () => {
     setGoogleLoading(true);
     toast.loading('Redirecting to account select...', { id: 'google-oauth' });
     setTimeout(() => {
       toast.success('Logged in successfully via Google! 🚀', { id: 'google-oauth' });
       setGoogleLoading(false);
-      // Simulates mock login as candidate
       localStorage.setItem('token', 'mock_google_oauth_bearer_token');
       localStorage.setItem('role', 'jobseeker');
       localStorage.setItem('user_id', '64f77c8e88e2c0e1882c448f');
       window.location.reload();
     }, 1500);
+  };
+
+  const hasQuestions = job?.screening_questions && job.screening_questions.length > 0;
+  const totalSteps = hasQuestions ? 3 : 2;
+
+  const handleNextStep = () => {
+    if (currentStep === 1) {
+      if (!cvUrl.trim()) {
+        toast.error('Please provide a shareable CV link before continuing.');
+        return;
+      }
+    } else if (currentStep === 2 && hasQuestions) {
+      const incomplete = job?.screening_questions?.some(q => !answers[q]?.trim());
+      if (incomplete) {
+        toast.error('Please answer all screening questions.');
+        return;
+      }
+    }
+    setCurrentStep(prev => Math.min(prev + 1, totalSteps));
+  };
+
+  const handlePrevStep = () => {
+    setCurrentStep(prev => Math.max(prev - 1, 1));
   };
 
   const handleApply = async (e: React.FormEvent) => {
@@ -102,26 +117,10 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
       return;
     }
 
-    if (!cvUrl.trim()) {
-      toast.error('A shareable CV link is required to submit your application!');
-      return;
-    }
-
-    // Check screening questionnaire is complete
-    if (job?.screening_questions) {
-      const incomplete = job.screening_questions.some(q => !answers[q]?.trim());
-      if (incomplete) {
-        toast.error('Please answer all screening questions!');
-        return;
-      }
-    }
-
     setApplying(true);
     try {
-      // Sync candidate profile with the CV link
       await api.put(`/users/${user_id}`, { cv_url: cvUrl });
 
-      // Transform dynamic questionnaire dictionary to backend schema array
       const formattedAnswers = Object.entries(answers).map(([q, ans]) => ({
         question: q,
         answer: ans
@@ -130,7 +129,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
       await api.post(`/applications/?user_id=${user_id}`, {
         job_id: id,
         cover_letter: coverLetter,
-        answers: formattedAnswers // Pass formatted screening answers to database
+        answers: formattedAnswers
       });
 
       setApplied(true);
@@ -143,11 +142,53 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
     }
   };
 
+  // Upgraded must-have: Prevent "Flash of Protected Content" while loading session
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+        <div className="text-xs font-semibold text-gray-400 animate-pulse">Verifying Credentials...</div>
+      </div>
+    );
+  }
+
+  // Upgraded: Intercept and display a professional switcher if an Employer attempts to access [2]
+  if (user && user.role !== 'jobseeker') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
+        <div className="max-w-md w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-8 text-center space-y-5 animate-slide-in shadow-xs">
+          <div className="w-12 h-12 bg-blue-50 dark:bg-blue-500/10 rounded-full flex items-center justify-center mx-auto text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-500/10">
+            <User size={24} />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-gray-955 dark:text-white">Candidate Access Required</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
+              You are currently signed in as an **Employer** ({user.email}). Job details and applying is only accessible to Candidate profiles [2].
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button 
+              onClick={() => router.push('/dashboard')}
+              className="flex-1 py-2.5 border border-gray-250 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 text-xs font-bold text-gray-700 dark:text-gray-300 rounded-xl cursor-pointer"
+            >
+              Back to Dashboard
+            </button>
+            <button 
+              onClick={logout}
+              className="flex-1 py-2.5 bg-[#E63946] hover:bg-[#c1121f] text-white text-xs font-bold rounded-xl cursor-pointer shadow-sm transition-colors border-0"
+            >
+              Sign Out & Switch [2]
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-10">
         <div className="animate-pulse">
-          <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/5 mb-6"></div>
+          <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-1/4 mb-6"></div>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl p-8 border border-gray-150 dark:border-gray-700"></div>
             <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 h-48 border border-gray-150 dark:border-gray-700"></div>
@@ -187,7 +228,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                 <span className="bg-red-50 dark:bg-red-500/10 text-[#E63946] dark:text-red-455 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-red-100/50 dark:border-red-500/10">
                   {job.category}
                 </span>
-                <span className="bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-450 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-blue-100/50 dark:border-blue-500/10">
+                <span className="bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-455 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-blue-100/50 dark:border-blue-500/10">
                   {job.job_type}
                 </span>
               </div>
@@ -196,7 +237,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
             </div>
 
             {/* Job Meta metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8 p-4 bg-gray-50 dark:bg-gray-900/40 border border-gray-100/60 dark:border-gray-800 rounded-2xl text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8 p-4 bg-gray-50 dark:bg-radial-from-transparent border border-gray-100/60 dark:border-gray-800 rounded-2xl text-xs">
               <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-400">
                 <MapPin size={14} className="text-[#E63946] shrink-0" />
                 <span className="truncate">{job.location}</span>
@@ -229,8 +270,8 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
 
             {/* Job Description details */}
             <div className="pt-6 border-t border-gray-100 dark:border-gray-700">
-              <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">Job Description</h2>
-              <div className="text-sm text-gray-600 dark:text-gray-350 leading-relaxed whitespace-pre-line">
+              <h2 className="text-base font-bold text-gray-900 dark:text-white mb-3">Job Description & Responsibilities</h2>
+              <div className="text-sm text-gray-600 dark:text-gray-355 leading-relaxed whitespace-pre-line">
                 {job.description}
               </div>
             </div>
@@ -258,11 +299,11 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                 <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1 font-semibold">NPR per month</p>
               </>
             ) : (
-              <p className="text-sm font-semibold text-gray-400 dark:text-gray-500 italic">Salary Negotiable / Discussion</p>
+              <p className="text-sm font-semibold text-gray-400 dark:text-gray-555 italic">Salary Negotiable / Discussion</p>
             )}
           </div>
 
-          {/* Submit application block with custom screening questionnaire */}
+          {/* Submit application block */}
           {!applied && (
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs">
               {!showApplyForm ? (
@@ -271,7 +312,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                     onClick={() => {
                       if (!localStorage.getItem('token')) {
                         toast.error('Please login to apply!');
-                        setShowApplyForm(true); // Open modal but let them OAuth inside!
+                        setShowApplyForm(true);
                         return;
                       }
                       setShowApplyForm(true);
@@ -281,12 +322,12 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                     Apply For Job →
                   </button>
 
-                  {/* Point 7: Interactive Google OAuth Quick Login Option */}
+                  {/* Google OAuth Quick Login */}
                   {!user && (
                     <button
                       onClick={handleGoogleMockLogin}
                       disabled={googleLoading}
-                      className="w-full py-2.5 border border-gray-250 dark:border-gray-700 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="w-full py-2.5 border border-gray-250 dark:border-gray-700 rounded-xl text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-755 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                         <path fill="#EA4335" d="M12 5.04c1.66 0 3.2.57 4.38 1.69l3.27-3.3C17.7 1.58 15 1 12 1 7.35 1 3.32 3.65 1.4 7.5l3.85 3C6.1 7.55 8.84 5.04 12 5.04z"/>
@@ -299,10 +340,40 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                   )}
                 </div>
               ) : (
-                <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white">Submit Application</h3>
+                <div className="space-y-6">
                   
-                  {/* If user clicked Apply but is not logged in, prompt OAuth block inside */}
+                  {user && (
+                    <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-4 mb-4">
+                      {[
+                        { label: 'CV Doc', stepNum: 1 },
+                        ...(hasQuestions ? [{ label: 'Screening', stepNum: 2 }] : []),
+                        { label: 'Submit', stepNum: hasQuestions ? 3 : 2 }
+                      ].map((item, idx, arr) => {
+                        const isCompleted = currentStep > item.stepNum;
+                        const isActive = currentStep === item.stepNum;
+                        return (
+                          <React.Fragment key={item.label}>
+                            <div className="flex flex-col items-center">
+                              <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
+                                isCompleted 
+                                  ? 'bg-green-500 border-green-500 text-white' 
+                                  : isActive 
+                                    ? 'bg-[#E63946] border-[#E63946] text-white ring-4 ring-red-500/15' 
+                                    : 'bg-gray-150 border-gray-250 dark:bg-gray-700 dark:border-gray-600 text-gray-500'
+                              }`}>
+                                {isCompleted ? <Check size={10} strokeWidth={3} /> : item.stepNum}
+                              </div>
+                              <span className={`text-[9px] font-bold mt-1 tracking-wider uppercase ${isActive ? 'text-[#E63946]' : 'text-gray-400'}`}>{item.label}</span>
+                            </div>
+                            {idx < arr.length - 1 && (
+                              <div className={`flex-1 h-0.5 mx-1 transition-all ${isCompleted ? 'bg-green-500' : 'bg-gray-150 dark:bg-gray-750'}`} />
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   {!user ? (
                     <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl text-center space-y-3">
                       <p className="text-xs text-gray-500 dark:text-gray-400">Authentication is required to apply for job vacancies.</p>
@@ -312,79 +383,119 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
                       >
                         Sign in with Google
                       </button>
-                      <button onClick={() => setShowApplyForm(false)} className="text-[10px] text-gray-400 underline font-semibold cursor-pointer">Cancel</button>
+                      <button onClick={() => setShowApplyForm(false)} className="text-[10px] text-gray-400 underline font-semibold cursor-pointer border-0 bg-transparent">Cancel</button>
                     </div>
                   ) : (
-                    <form onSubmit={handleApply} className="space-y-4">
-                      
-                      {/* CV Url Input */}
-                      <div>
-                        <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
-                          Shareable CV PDF Link <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="url"
-                          required
-                          value={cvUrl}
-                          onChange={(e) => setCvUrl(e.target.value)}
-                          placeholder="e.g. Google Drive shareable PDF link"
-                          className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900"
-                        />
-                      </div>
-
-                      {/* POINT 5: Render Screening Questions from Job Post dynamically */}
-                      {job.screening_questions && job.screening_questions.length > 0 && (
-                        <div className="space-y-3.5 border-t border-gray-100 dark:border-gray-700 pt-4">
-                          <p className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                            <HelpCircle size={14} className="text-[#E63946]" /> Screening Questionnaire
-                          </p>
-                          {job.screening_questions.map((q, idx) => (
-                            <div key={q} className="space-y-1.5">
-                              <label className="block text-xs font-semibold text-gray-800 dark:text-gray-300">
-                                <span className="text-[#E63946]">Q{idx + 1}:</span> {q}
+                    <form onSubmit={handleApply} className="space-y-5">
+                      <fieldset disabled={applying} className="space-y-4">
+                        
+                        {currentStep === 1 && (
+                          <div className="space-y-4 animate-slide-in">
+                            <div>
+                              <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-450 uppercase tracking-wider mb-1.5">
+                                Shareable CV PDF Link <span className="text-red-500">*</span>
                               </label>
                               <input
-                                type="text"
+                                type="url"
                                 required
-                                value={answers[q] || ''}
-                                onChange={(e) => setAnswers({ ...answers, [q]: e.target.value })}
-                                placeholder="Your answer..."
-                                className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-xs text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                                value={cvUrl}
+                                onChange={(e) => setCvUrl(e.target.value)}
+                                placeholder="e.g. Google Drive shareable PDF link"
+                                className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/15 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                              />
+                              <p className="text-[9px] text-gray-400 mt-1 leading-normal">Your CV link will be saved as your default profile resume for future vacancies.</p>
+                            </div>
+                            
+                            <button
+                              type="button"
+                              onClick={handleNextStep}
+                              className="w-full bg-[#E63946] hover:bg-[#c1121f] text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              Continue to {hasQuestions ? 'Questions' : 'Cover Letter'} <ChevronRight size={14} />
+                            </button>
+                          </div>
+                        )}
+
+                        {currentStep === 2 && hasQuestions && (
+                          <div className="space-y-4 animate-slide-in">
+                            <p className="text-[10px] font-bold text-gray-500 dark:text-gray-455 uppercase tracking-wider">Candidate Questionnaire [1.1.7]</p>
+                            {job.screening_questions?.map((q, idx) => (
+                              <div key={q} className="space-y-1.5">
+                                <label className="block text-xs font-semibold text-gray-800 dark:text-gray-300">
+                                  <span className="text-[#E63946]">Q{idx + 1}:</span> {q}
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={answers[q] || ''}
+                                  onChange={(e) => setAnswers({ ...answers, [q]: e.target.value })}
+                                  placeholder="Type your answer here..."
+                                  className="w-full border border-gray-300 dark:border-gray-655 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/15 focus:border-[#E63946] text-xs text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                                />
+                              </div>
+                            ))}
+
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={handlePrevStep}
+                                className="flex-1 border border-gray-250 dark:border-gray-750 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-600 dark:text-gray-350 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <ChevronLeft size={14} /> Back
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleNextStep}
+                                className="flex-1 bg-[#E63946] hover:bg-[#c1121f] text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                Cover Letter <ChevronRight size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {((currentStep === 3 && hasQuestions) || (currentStep === 2 && !hasQuestions)) && (
+                          <div className="space-y-4 animate-slide-in">
+                            <div>
+                              <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-455 uppercase tracking-wider mb-1.5">
+                                Cover Letter <span className="text-gray-400 font-normal lowercase">(optional)</span>
+                              </label>
+                              <textarea
+                                rows={4}
+                                value={coverLetter}
+                                onChange={(e) => setCoverLetter(e.target.value)}
+                                className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/15 focus:border-[#E63946] text-xs text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                                placeholder="Explain why you're suited for this vacancy..."
                               />
                             </div>
-                          ))}
-                        </div>
-                      )}
 
-                      {/* Cover letter */}
-                      <div className="border-t border-gray-100 dark:border-gray-700 pt-4">
-                        <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
-                          Cover Letter <span className="text-gray-400 font-normal lowercase">(optional)</span>
-                        </label>
-                        <textarea
-                          rows={4}
-                          value={coverLetter}
-                          onChange={(e) => setCoverLetter(e.target.value)}
-                          className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-xs text-gray-900 dark:text-white bg-white dark:bg-gray-900"
-                          placeholder="Tell the employer why you're a great fit..."
-                        />
-                      </div>
-                      
-                      <button
-                        type="submit"
-                        disabled={applying}
-                        className="w-full bg-[#E63946] hover:bg-[#c1121f] disabled:bg-gray-300 text-white py-3 rounded-xl font-semibold text-sm transition-colors cursor-pointer"
-                      >
-                        {applying ? 'Submitting Application...' : 'Send Application'}
-                      </button>
-                      
-                      <button
-                        type="button"
-                        onClick={() => setShowApplyForm(false)}
-                        className="w-full border border-gray-250 dark:border-gray-700 text-gray-600 dark:text-gray-350 py-2.5 rounded-xl text-xs font-semibold hover:bg-gray-50/50 transition-colors cursor-pointer"
-                      >
-                        Cancel
-                      </button>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={handlePrevStep}
+                                className="flex-1 border border-gray-250 dark:border-gray-750 hover:bg-gray-550 dark:hover:bg-gray-750 text-gray-600 dark:text-gray-350 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
+                              >
+                                <ChevronLeft size={14} /> Back
+                              </button>
+                              <button
+                                type="submit"
+                                className="flex-1 bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-sm"
+                              >
+                                Submit Application
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => { setShowApplyForm(false); setCurrentStep(1); }}
+                          className="w-full border border-gray-250 dark:border-gray-750 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 py-2 rounded-xl text-[10px] font-bold transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+
+                      </fieldset>
                     </form>
                   )}
                 </div>
@@ -392,7 +503,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
             </div>
           )}
 
-          {/* Submission confirmation wrapper */}
+          {/* Success Message */}
           {applied && (
             <div className="bg-green-50 dark:bg-green-500/5 border border-green-200 dark:border-green-900/40 rounded-2xl p-6">
               <div className="flex items-center gap-2 mb-1.5">
@@ -405,7 +516,7 @@ export default function JobDetailPage({ params }: { params: Promise<{ id: string
             </div>
           )}
 
-          {/* Deadline details */}
+          {/* Deadline */}
           <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-1.5">
               <Clock size={16} className="text-[#E63946]" />

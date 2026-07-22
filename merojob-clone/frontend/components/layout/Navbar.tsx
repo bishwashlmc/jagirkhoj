@@ -14,7 +14,6 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   
-  // Theme state
   const [theme, setTheme] = useState('light');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -22,7 +21,6 @@ export default function Navbar() {
     const handleScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
 
-    // Initialize Theme
     if (typeof window !== 'undefined') {
       const savedTheme = localStorage.getItem('theme') || 'light';
       setTheme(savedTheme);
@@ -46,7 +44,6 @@ export default function Navbar() {
     };
   }, []);
 
-  // Toggle dark/light theme
   const toggleTheme = () => {
     const nextTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(nextTheme);
@@ -86,35 +83,96 @@ export default function Navbar() {
             </div>
             <span className="text-base font-semibold text-gray-900 dark:text-white">
               Jagir<span className="text-[#E63946]">Khoj</span>
-              <span className="text-[10px] text-gray-400 dark:text-gray-500 font-normal ml-1">Nepal</span>
+              <span className="text-[10px] text-gray-400 dark:text-gray-550 font-normal ml-1">Nepal</span>
             </span>
           </Link>
 
-          {/* Desktop Navigation */}
+          {/* UPGRADED: Desktop Navigation with Role-Specific Direct Actions [2] */}
           <div className="hidden md:flex items-center gap-6">
-            {(!user || user.role !== 'employer') && (
-              <Link 
-                href="/jobs" 
-                className={`text-xs font-semibold transition-colors ${
-                  isActive('/jobs') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
-                }`}
-              >
-                Browse Jobs
-              </Link>
-            )}
             
-            {(!user || user.role !== 'employer') && (
-              <Link 
-                href="/career-guide" 
-                className={`text-xs font-semibold transition-colors ${
-                  isActive('/career-guide') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
-                }`}
-              >
-                Career Guide
-              </Link>
+            {/* If Guest (Not Logged In) [2] */}
+            {!user && (
+              <>
+                <Link 
+                  href="/jobs" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/jobs') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Browse Jobs
+                </Link>
+                <Link 
+                  href="/career-guide" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/career-guide') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Career Guide
+                </Link>
+              </>
             )}
 
-            {/* Interactive Theme Switcher Button */}
+            {/* If Authenticated Job Seeker (Candidate) [2] */}
+            {user && user.role === 'jobseeker' && (
+              <>
+                <Link 
+                  href="/dashboard" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/dashboard') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  My Applications
+                </Link>
+                <Link 
+                  href="/jobs" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/jobs') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Browse Jobs
+                </Link>
+                <Link 
+                  href="/career-guide" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/career-guide') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Career Guide
+                </Link>
+              </>
+            )}
+
+            {/* If Authenticated Corporate Employer - COMPLETELY CLEAN OF CANDIDATE CLUTTER [2] */}
+            {user && user.role === 'employer' && (
+              <>
+                <Link 
+                  href="/dashboard" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/dashboard') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Employer Panel
+                </Link>
+                <Link 
+                  href="/employer/applications" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/employer/applications') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Applications Manager
+                </Link>
+                <Link 
+                  href="/post-job" 
+                  className={`text-xs font-semibold transition-colors ${
+                    isActive('/post-job') ? 'text-[#E63946]' : 'text-gray-600 dark:text-gray-300 hover:text-[#E63946]'
+                  }`}
+                >
+                  Post a Job
+                </Link>
+              </>
+            )}
+
+            {/* Theme Switcher */}
             <button
               onClick={toggleTheme}
               className="p-2 text-gray-500 hover:text-[#E63946] dark:text-gray-400 dark:hover:text-red-400 rounded-xl cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all"
@@ -161,30 +219,29 @@ export default function Navbar() {
                     <ChevronDown size={12} className="text-gray-400" />
                   </button>
 
-                  {/* Dropdown Menu Overlay */}
                   {dropdownOpen && (
                     <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-1.5 z-50">
                       <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-700 mb-1.5">
                         <p className="text-xs font-bold text-gray-900 dark:text-white truncate text-ellipsis overflow-hidden">
                           {user.role === 'employer' ? user.company_name : user.full_name}
                         </p>
-                        <p className="text-[10px] text-gray-400 dark:text-gray-500 capitalize">{user.role}</p>
+                        <p className="text-[10px] text-gray-400 dark:text-gray-555 capitalize">{user.role}</p>
                       </div>
 
-                      <Link href="/dashboard" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                      <Link href="/dashboard" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-755 rounded-lg">
                         📊 Dashboard
                       </Link>
 
-                      <Link href="/profile" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                      <Link href="/profile" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-755 rounded-lg">
                         <User size={13} /> Edit Profile
                       </Link>
 
                       {user.role === 'employer' && (
                         <>
-                          <Link href="/post-job" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                          <Link href="/post-job" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-755 rounded-lg">
                             <Briefcase size={13} /> Post a Job
                           </Link>
-                          <Link href="/employer/applications" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-750 rounded-lg">
+                          <Link href="/employer/applications" onClick={() => setDropdownOpen(false)} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-755 rounded-lg">
                             <FileText size={13} /> View Applications
                           </Link>
                         </>
@@ -208,7 +265,7 @@ export default function Navbar() {
             <button onClick={toggleTheme} className="p-2 text-gray-500 dark:text-gray-300">
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <button className="p-1 text-gray-500 hover:text-gray-700 dark:text-gray-300 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
+            <button className="p-1 text-gray-500 hover:text-gray-750 dark:text-gray-300 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
               {isOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
           </div>
@@ -217,37 +274,70 @@ export default function Navbar() {
         {/* Mobile Sidebar Menu */}
         {isOpen && (
           <div className="md:hidden py-3 border-t border-gray-100 dark:border-gray-700 flex flex-col gap-2">
-            {(!user || user.role !== 'employer') && (
-              <Link href="/jobs" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
-                Browse Jobs
-              </Link>
-            )}
-            {(!user || user.role !== 'employer') && (
-              <Link href="/career-guide" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
-                Career Guide
-              </Link>
-            )}
-            {!user ? (
+            
+            {/* If Guest [2] */}
+            {!user && (
               <>
-                <Link href="/login" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Sign in</Link>
-                <Link href="/register?role=employer" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-[#E63946] py-1.5">Post a Job</Link>
-                <Link href="/register?role=jobseeker" onClick={() => setIsOpen(false)} className="text-xs font-bold text-[#E63946] py-1.5">Join as Candidate</Link>
+                <Link href="/jobs" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Browse Jobs
+                </Link>
+                <Link href="/career-guide" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Career Guide
+                </Link>
+                <Link href="/login" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Sign in
+                </Link>
+                <Link href="/register?role=employer" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-[#E63946] py-1.5">
+                  Post a Job
+                </Link>
+                <Link href="/register?role=jobseeker" onClick={() => setIsOpen(false)} className="text-xs font-bold text-[#E63946] py-1.5">
+                  Join as Candidate
+                </Link>
               </>
-            ) : (
+            )}
+
+            {/* If Candidate [2] */}
+            {user && user.role === 'jobseeker' && (
               <>
-                <Link href="/dashboard" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Dashboard</Link>
-                <Link href="/profile" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">My Profile</Link>
-                {user.role === 'employer' && (
-                  <>
-                    <Link href="/post-job" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Post a Job</Link>
-                    <Link href="/employer/applications" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">Applications</Link>
-                  </>
-                )}
-                <button onClick={() => { logout(); setIsOpen(false); }} className="text-xs font-bold text-[#E63946] py-1.5 text-left cursor-pointer">
+                <Link href="/dashboard" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  My Applications
+                </Link>
+                <Link href="/jobs" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Browse Jobs
+                </Link>
+                <Link href="/career-guide" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Career Guide
+                </Link>
+                <Link href="/profile" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  My Profile
+                </Link>
+                <button onClick={() => { logout(); setIsOpen(false); }} className="text-xs font-bold text-[#E63946] py-1.5 text-left cursor-pointer border-0 bg-transparent">
                   Sign out
                 </button>
               </>
             )}
+
+            {/* If Employer [2] */}
+            {user && user.role === 'employer' && (
+              <>
+                <Link href="/dashboard" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Employer Panel
+                </Link>
+                <Link href="/employer/applications" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Applications Manager
+                </Link>
+                <Link href="/post-job" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Post a Job
+                </Link>
+                <Link href="/profile" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-gray-700 dark:text-gray-300 py-1.5">
+                  Company Settings
+                </Link>
+                <button onClick={() => { logout(); setIsOpen(false); }} className="text-xs font-bold text-[#E63946] py-1.5 text-left cursor-pointer border-0 bg-transparent">
+                  Sign out
+                </button>
+              </>
+            )}
+
           </div>
         )}
       </div>

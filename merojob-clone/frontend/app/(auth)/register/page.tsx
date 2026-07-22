@@ -137,141 +137,143 @@ function RegisterFormContent() {
         </div>
 
         {/* Dynamic Form Container */}
-        <form onSubmit={handleRegister} className="space-y-4">
+        <form onSubmit={handleRegister}>
+          {/* Upgraded: Added HTML fieldset block to freeze inputs on loading state */}
+          <fieldset disabled={loading} className="space-y-4">
+            
+            {role === 'jobseeker' && (
+              <div>
+                <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Full Name</label>
+                <input
+                  type="text"
+                  name="full_name"
+                  required
+                  value={form.full_name}
+                  onChange={handleChange}
+                  className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
+                  placeholder="Bishwash Lamichhane"
+                />
+              </div>
+            )}
 
-          {role === 'jobseeker' && (
+            {role === 'employer' && (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Company Name</label>
+                  <input
+                    type="text"
+                    name="company_name"
+                    required
+                    value={form.company_name}
+                    onChange={handleChange}
+                    className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
+                    placeholder="Company Name Pvt. Ltd."
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Industry Sector</label>
+                  <select
+                    name="industry"
+                    value={form.industry}
+                    onChange={handleChange}
+                    className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 outline-none focus:border-[#E63946] text-sm text-gray-800 dark:text-white bg-white dark:bg-gray-900"
+                  >
+                    <option value="">Select Industry</option>
+                    <option>IT & Technology</option>
+                    <option>Education</option>
+                    <option>Finance</option>
+                    <option>Healthcare</option>
+                    <option>Hospitality</option>
+                    <option>Engineering</option>
+                    <option>NGO/INGO</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Location</label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={form.location}
+                    onChange={handleChange}
+                    className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
+                    placeholder="Kathmandu"
+                  />
+                </div>
+              </>
+            )}
+
             <div>
-              <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Full Name</label>
+              <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Email Address</label>
+              <input
+                type="email"
+                name="email"
+                required
+                value={form.email}
+                onBlur={() => setEmailTouched(true)}
+                onChange={handleChange}
+                className={`w-full border rounded-xl px-4 py-2.5 outline-none focus:ring-2 text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all ${
+                  emailTouched && !isEmailValid
+                    ? 'border-red-500 focus:ring-red-500/10 focus:border-red-500'
+                    : 'border-gray-300 dark:border-gray-600 focus:ring-red-500/20 focus:border-[#E63946]'
+                }`}
+                placeholder="name@email.com"
+              />
+              {emailTouched && !isEmailValid && (
+                <p className="text-[10px] text-red-500 mt-1 font-medium">Please enter a valid email address structure.</p>
+              )}
+            </div>
+            
+            <div>
+              <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Phone Number</label>
               <input
                 type="text"
-                name="full_name"
-                required
-                value={form.full_name}
+                name="phone"
+                value={form.phone}
                 onChange={handleChange}
                 className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
-                placeholder="John Doe"
+                placeholder="98XXXXXXXX"
               />
             </div>
-          )}
-
-          {role === 'employer' && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Company Name</label>
-                <input
-                  type="text"
-                  name="company_name"
-                  required
-                  value={form.company_name}
-                  onChange={handleChange}
-                  className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
-                  placeholder="Company Name Pvt. Ltd."
-                />
-              </div>
-              
-              <div>
-                <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Industry Sector</label>
-                <select
-                  name="industry"
-                  value={form.industry}
-                  onChange={handleChange}
-                  className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-3 py-2.5 outline-none focus:border-[#E63946] text-sm text-gray-850 dark:text-white bg-white dark:bg-gray-900"
-                >
-                  <option value="">Select Industry</option>
-                  <option>IT & Technology</option>
-                  <option>Education</option>
-                  <option>Finance</option>
-                  <option>Healthcare</option>
-                  <option>Hospitality</option>
-                  <option>Engineering</option>
-                  <option>NGO/INGO</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Location</label>
-                <input
-                  type="text"
-                  name="location"
-                  value={form.location}
-                  onChange={handleChange}
-                  className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
-                  placeholder="Kathmandu"
-                />
-              </div>
-            </>
-          )}
-
-          <div>
-            <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Email Address</label>
-            <input
-              type="email"
-              name="email"
-              required
-              value={form.email}
-              onBlur={() => setEmailTouched(true)}
-              onChange={handleChange}
-              className={`w-full border rounded-xl px-4 py-2.5 outline-none focus:ring-2 text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all ${
-                emailTouched && !isEmailValid
-                  ? 'border-red-500 focus:ring-red-500/10 focus:border-red-500'
-                  : 'border-gray-300 dark:border-gray-600 focus:ring-red-500/20 focus:border-[#E63946]'
-              }`}
-              placeholder="name@email.com"
-            />
-            {emailTouched && !isEmailValid && (
-              <p className="text-[10px] text-red-500 mt-1 font-medium">Please enter a valid email address structure.</p>
-            )}
-          </div>
-          
-          <div>
-            <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Phone Number</label>
-            <input
-              type="text"
-              name="phone"
-              value={form.phone}
-              onChange={handleChange}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
-              placeholder="98XXXXXXXX"
-            />
-          </div>
-          
-          <div>
-            <label className="block text-xs font-semibold text-gray-650 dark:text-gray-300 mb-1.5">Password</label>
-            <input
-              type="password"
-              name="password"
-              required
-              value={form.password}
-              onChange={handleChange}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
-              placeholder="••••••••"
-            />
             
-            {form.password && (
-              <div className="mt-2.5 space-y-1.5">
-                <div className="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                  <span>Strength:</span>
-                  <span className={
-                    pwdStrength.text === 'Weak' ? 'text-red-500' :
-                    pwdStrength.text === 'Medium' ? 'text-amber-500' : 'text-green-500'
-                  }>{pwdStrength.text}</span>
+            <div>
+              <label className="block text-xs font-semibold text-gray-655 dark:text-gray-300 mb-1.5">Password</label>
+              <input
+                type="password"
+                name="password"
+                required
+                value={form.password}
+                onChange={handleChange}
+                className="w-full border border-gray-300 dark:border-gray-650 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900 transition-all"
+                placeholder="••••••••"
+              />
+              
+              {form.password && (
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+                    <span>Strength:</span>
+                    <span className={
+                      pwdStrength.text === 'Weak' ? 'text-red-500' :
+                      pwdStrength.text === 'Medium' ? 'text-amber-500' : 'text-green-500'
+                    }>{pwdStrength.text}</span>
+                  </div>
+                  
+                  <div className="h-1 bg-gray-150 dark:bg-gray-700 rounded-full overflow-hidden">
+                    <div className={`h-full rounded-full transition-all duration-300 ${pwdStrength.color}`}></div>
+                  </div>
+                  
+                  {pwdStrength.score <= 2 && (
+                    <p className="text-[9px] text-gray-400 dark:text-gray-500 leading-normal">
+                      Password must be at least 6 characters and contain a mix of letters and numbers.
+                    </p>
+                  )}
                 </div>
-                
-                <div className="h-1 bg-gray-150 dark:bg-gray-700 rounded-full overflow-hidden">
-                  <div className={`h-full rounded-full transition-all duration-300 ${pwdStrength.color}`}></div>
-                </div>
-                
-                {pwdStrength.score <= 2 && (
-                  <p className="text-[9px] text-gray-400 dark:text-gray-500 leading-normal">
-                    Password must be at least 6 characters and contain a mix of letters and numbers.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+              )}
+            </div>
 
-          {error && <p className="text-red-500 text-xs font-medium bg-red-50/50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200/30">{error}</p>}
-          {success && <p className="text-green-600 text-xs font-medium bg-green-50/50 dark:bg-green-500/10 p-2.5 rounded-lg border border-green-200/30">{success}</p>}
+            {error && <p className="text-red-500 text-xs font-medium bg-red-50/50 dark:bg-red-500/10 p-2.5 rounded-lg border border-red-200/30">{error}</p>}
+            {success && <p className="text-green-600 text-xs font-medium bg-green-50/50 dark:bg-green-500/10 p-2.5 rounded-lg border border-green-200/30">{success}</p>}
 
           <button
             type="submit"
@@ -280,8 +282,8 @@ function RegisterFormContent() {
           >
             {loading ? 'Creating account...' : 'Create Account'}
           </button>
-        </form>
-
+        </fieldset>
+      </form>
         <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-6">
           Already have an account?{' '}
           <Link href="/login" className="text-[#E63946] font-semibold hover:underline">

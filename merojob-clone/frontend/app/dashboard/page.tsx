@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Briefcase, FileText, User, LogOut, MapPin, Clock, Plus, Eye, ChevronRight, BarChart3, Building, Users, Calendar, Award } from 'lucide-react';
+import { Briefcase, FileText, User, LogOut, MapPin, Clock, Plus, Eye, ChevronRight, BarChart3, Building, Users, Calendar, Award, CheckCircle, X, Copy } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import toast from 'react-hot-toast';
@@ -14,13 +14,16 @@ export default function DashboardPage() {
   const [applications, setApplications] = useState<any[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // Read all unreviewed applications (Employer Only)
   const [allEmployerApplications, setAllEmployerApplications] = useState<any[]>([]);
 
-  // Upgraded: Interactive candidate card expansion and scheduler state (Points 1 & 2)
+  // Expanded card & Scheduler State
   const [expandedAppId, setExpandedAppId] = useState<string | null>(null);
   const [scheduledInterviews, setScheduledInterviews] = useState<Record<string, string>>({});
+
+  // Digital Signature Modal States
+  const [signatureModalAppId, setSignatureModalAppId] = useState<string | null>(null);
+  const [typedSignature, setTypedSignature] = useState('');
+  const [signing, setSigning] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -82,6 +85,51 @@ export default function DashboardPage() {
     }
   };
 
+  const handleCopyLink = (text: string) => {
+    if (typeof window !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      toast.success('Interview link copied to clipboard! 📋');
+    }
+  };
+
+  // Helper function to count applications for a specific job on the fly [1.1.2]
+  const getJobApplicationsCount = (jobId: string) => {
+    return allEmployerApplications.filter(app => app.job_id === jobId).length;
+  };
+
+  const handleSignContract = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!typedSignature.trim()) {
+      toast.error('Please type your full name to sign the document.');
+      return;
+    }
+
+    setSigning(true);
+    const toastId = toast.loading('Recording digital signature and deploying contracts...');
+    try {
+      await api.put(`/applications/${signatureModalAppId}/accept?signature=${typedSignature}&candidate_id=${user?.id}`);
+      
+      setApplications(applications.map(app => 
+        app.id === signatureModalAppId 
+          ? { 
+              ...app, 
+              status: 'hired', 
+              history: [...app.history, { status: 'hired', changed_at: new Date().toISOString() }] 
+            } 
+          : app
+      ));
+
+      toast.success('Congratulations! Your employment offer is officially signed! 🎉', { id: toastId });
+      setSignatureModalAppId(null);
+      setTypedSignature('');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.detail || 'Failed to submit contract';
+      toast.error(errorMsg, { id: toastId });
+    } finally {
+      setSigning(false);
+    }
+  };
+
   const handleDeleteJob = async (jobId: string) => {
     try {
       await api.delete(`/jobs/${jobId}?employer_id=${user?.id}`);
@@ -95,9 +143,10 @@ export default function DashboardPage() {
   const getStatusBadge = (status: string) => {
     const badges: Record<string, string> = {
       pending: 'bg-yellow-50 text-yellow-700 border border-yellow-200/50 dark:bg-yellow-500/10 dark:text-yellow-400',
-      reviewed: 'bg-blue-50 text-blue-700 border border-blue-200/50 dark:bg-blue-500/10 dark:text-blue-400',
+      reviewed: 'bg-blue-50 text-blue-700 border border-yellow-200/50 dark:bg-blue-500/10 dark:text-blue-400',
       shortlisted: 'bg-purple-50 text-purple-700 border border-purple-200/50 dark:bg-purple-500/10 dark:text-purple-400',
       accepted: 'bg-green-50 text-green-700 border border-green-200/50 dark:bg-green-500/10 dark:text-green-400',
+      hired: 'bg-emerald-500 text-white border border-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/20',
       rejected: 'bg-red-50 text-red-700 border border-red-200/50 dark:bg-red-500/10 dark:text-red-400',
     };
     return badges[status] || badges.pending;
@@ -120,7 +169,7 @@ export default function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       
-      {/* Header Profile Dashboard Block */}
+      {/* Header Profile Dashboard Block (Upgraded: Clean, singular actions only) */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 pb-6 border-b border-gray-200 dark:border-gray-800">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-500/10 text-[#E63946] dark:text-red-400 flex items-center justify-center text-lg font-bold shrink-0 shadow-xs border border-red-100 dark:border-red-500/20">
@@ -140,22 +189,19 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex gap-2 w-full md:w-auto">
-          {user?.role === 'employer' ? (
-            <Link href="/post-job" className="flex-1 md:flex-initial text-center text-sm font-semibold px-4 py-2.5 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer">
-              <Plus size={16} /> Post job
-            </Link>
-          ) : (
+          {/* Candidates see active search redirection, Employers only see Sign Out here to avoid duplicates */}
+          {user?.role !== 'employer' && (
             <Link href="/jobs" className="flex-1 md:flex-initial text-center text-sm font-semibold px-4 py-2.5 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer">
               🔍 Find jobs
             </Link>
           )}
-          <button onClick={logout} className="flex-1 md:flex-initial text-sm font-semibold px-4 py-2.5 bg-white hover:bg-gray-555 dark:bg-gray-800 dark:hover:bg-gray-700/80 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+          <button onClick={logout} className="flex-1 md:flex-initial text-sm font-semibold px-4 py-2.5 bg-white hover:bg-gray-550 dark:bg-gray-800 dark:hover:bg-gray-700/80 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer">
             <LogOut size={14} /> Sign out
           </button>
         </div>
       </div>
 
-      {/* Responsive Stats Panel */}
+      {/* Stats Panel */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         {user?.role === 'jobseeker' ? (
           <>
@@ -166,7 +212,7 @@ export default function DashboardPage() {
               { label: 'Accepted', value: applications.filter(a => a.status === 'accepted').length },
             ].map(stat => (
               <div key={stat.label} className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm">
-                <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">{stat.label}</p>
+                <p className="text-xs font-semibold text-gray-400 dark:text-gray-555 uppercase tracking-wider mb-1">{stat.label}</p>
                 <p className={`text-2xl md:text-3xl font-bold ${getStatColorClass(stat.label)}`}>{stat.value}</p>
               </div>
             ))}
@@ -180,7 +226,7 @@ export default function DashboardPage() {
               { label: 'This month', value: jobs.filter(j => new Date(j.created_at).getMonth() === new Date().getMonth()).length },
             ].map(stat => (
               <div key={stat.label} className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-5 shadow-xs transition-all hover:shadow-sm">
-                <p className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">{stat.label}</p>
+                <p className="text-xs font-semibold text-gray-400 dark:text-gray-555 uppercase tracking-wider mb-1">{stat.label}</p>
                 <p className={`text-2xl md:text-3xl font-bold ${getStatColorClass(stat.label)}`}>{stat.value}</p>
               </div>
             ))}
@@ -191,7 +237,7 @@ export default function DashboardPage() {
       {/* Main Sections Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-        {/* Column 1 & 2: Active items */}
+        {/* Column 1 & 2 */}
         <div className="lg:col-span-2 space-y-6">
           
           {/* Proportional horizontal bar chart */}
@@ -203,7 +249,7 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-gray-900 dark:text-white">Listing Performance Analytics</h3>
-                  <p className="text-[11px] text-gray-400 dark:text-gray-500 font-medium">Visualizing relative views across your active vacancies [2]</p>
+                  <p className="text-[11px] text-gray-400 dark:text-gray-555 font-medium">Visualizing relative views across your active vacancies [2]</p>
                 </div>
               </div>
 
@@ -237,7 +283,7 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Job Seeker Applications List with expandable pipeline details */}
+          {/* Job Seeker Applications List with expandable action details */}
           {user?.role === 'jobseeker' && (
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs">
               <div className="flex justify-between items-center mb-6">
@@ -269,7 +315,7 @@ export default function DashboardPage() {
                     const isInterviewScheduled = scheduledInterviews[application.id];
 
                     return (
-                      <div key={application.id} className="flex flex-col border border-gray-150 dark:border-gray-750 rounded-xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 bg-white dark:bg-gray-800">
+                      <div key={application.id} className="flex flex-col border border-gray-150 dark:border-gray-755 rounded-xl overflow-hidden shadow-2xs hover:shadow-xs transition-all duration-200 bg-white dark:bg-gray-800">
                         
                         {/* Toggle Header Row */}
                         <button 
@@ -284,7 +330,7 @@ export default function DashboardPage() {
                               <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
                                 {application.job_title || 'Job'}
                               </p>
-                              <p className="text-xs text-gray-500 dark:text-gray-450 truncate">
+                              <p className="text-xs text-gray-500 dark:text-gray-455 truncate">
                                 {application.company_name || ''} · {new Date(application.applied_at).toLocaleDateString()}
                               </p>
                             </div>
@@ -299,7 +345,7 @@ export default function DashboardPage() {
 
                         {/* Expandable Recruitment Action Tray [1.1.2] */}
                         {isExpanded && (
-                          <div className="p-5 border-t border-gray-150 dark:border-gray-750 bg-white dark:bg-gray-800 space-y-5 animate-slide-in">
+                          <div className="p-5 border-t border-gray-150 dark:border-gray-755 bg-white dark:bg-gray-800 space-y-5 animate-slide-in">
                             
                             {/* Visual Timeline Stepper */}
                             <div className="space-y-3">
@@ -316,7 +362,7 @@ export default function DashboardPage() {
                                         <p className="text-xs font-bold text-gray-800 dark:text-gray-200 capitalize">
                                           {event.status}
                                         </p>
-                                        <p className="text-[9px] text-gray-400 dark:text-gray-500 font-medium mt-0.5">
+                                        <p className="text-[9px] text-gray-400 dark:text-gray-550 font-medium mt-0.5">
                                           {new Date(event.changed_at).toLocaleString()}
                                         </p>
                                       </div>
@@ -326,18 +372,26 @@ export default function DashboardPage() {
                               </div>
                             </div>
 
-                            {/* Shortlisted Candidate Action - Interactive Calendar Slot Booking [1.2.9] */}
+                            {/* Shortlisted Candidate Action [1.2.9] */}
                             {application.status === 'shortlisted' && (
                               <div className="border-t border-gray-100 dark:border-gray-700 pt-4 space-y-3">
-                                <p className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center gap-1">
+                                <p className="text-[10px] font-bold text-gray-400 dark:text-gray-555 uppercase tracking-wider flex items-center gap-1">
                                   <Calendar size={13} className="text-[#E63946]" /> Interview Scheduler [1.2.9]
                                 </p>
                                 {isInterviewScheduled ? (
                                   <div className="p-4 bg-green-50 dark:bg-green-500/5 border border-green-200 dark:border-green-900/40 rounded-xl space-y-2">
                                     <p className="text-xs font-bold text-green-700 dark:text-green-400">Interview Slot Confirmed! 🎉</p>
                                     <p className="text-[11px] text-gray-600 dark:text-gray-400 font-semibold">Selected Slot: {isInterviewScheduled}</p>
-                                    <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-3 border-t border-gray-100 dark:border-gray-800 pt-2 font-mono truncate">
-                                      Google Meet Link: <a href={`https://meet.google.com/abc-${application.id.slice(-4)}-xyz`} target="_blank" rel="noopener noreferrer" className="underline text-blue-600 dark:text-blue-400">Join Video Call</a>
+                                    
+                                    <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-3 border-t border-gray-100 dark:border-gray-850 pt-2.5 font-mono flex items-center justify-between gap-4">
+                                      <span className="truncate">Meet Link: https://meet.google.com/abc-{application.id.slice(-4)}-xyz</span>
+                                      <button 
+                                        type="button"
+                                        onClick={() => handleCopyLink(`https://meet.google.com/abc-${application.id.slice(-4)}-xyz`)}
+                                        className="px-2 py-1 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-750 text-gray-600 dark:text-gray-400 rounded-lg flex items-center gap-1 font-sans font-bold text-[9px] cursor-pointer"
+                                      >
+                                        <Copy size={10} /> Copy
+                                      </button>
                                     </p>
                                   </div>
                                 ) : (
@@ -352,7 +406,7 @@ export default function DashboardPage() {
                                             setScheduledInterviews({ ...scheduledInterviews, [application.id]: slot });
                                             toast.success('Interview Slot Scheduled!');
                                           }}
-                                          className="py-2.5 border border-gray-200 dark:border-gray-700 hover:border-[#E63946] text-xs font-semibold rounded-lg text-center hover:bg-red-50/10 text-gray-700 dark:text-gray-300 transition-all cursor-pointer"
+                                          className="py-2.5 border border-gray-250 dark:border-gray-700 hover:border-[#E63946] text-xs font-semibold rounded-lg text-center hover:bg-red-50/10 text-gray-700 dark:text-gray-300 transition-all cursor-pointer"
                                         >
                                           {slot}
                                         </button>
@@ -363,7 +417,7 @@ export default function DashboardPage() {
                               </div>
                             )}
 
-                            {/* Accepted Candidate Action - Job Offer Letter [1.1.2] */}
+                            {/* Onboarding Offer Letter Signature [1.1.2] */}
                             {application.status === 'accepted' && (
                               <div className="border-t border-gray-100 dark:border-gray-700 pt-4 p-4 bg-green-50/40 dark:bg-green-500/5 rounded-xl border border-green-200/40 space-y-3">
                                 <p className="text-xs font-bold text-green-700 dark:text-green-400 flex items-center gap-1">🎉 Congratulatory Offer Letter</p>
@@ -371,21 +425,31 @@ export default function DashboardPage() {
                                 <div className="flex gap-2">
                                   <button 
                                     onClick={() => toast.success('Offer contract downloaded! 📄')}
-                                    className="text-[10px] font-bold bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg cursor-pointer border-0"
+                                    className="text-[10px] font-bold bg-green-600 hover:bg-green-700 text-white px-3.5 py-1.5 rounded-lg cursor-pointer border-0"
                                   >
-                                    Download Agreement
+                                    Download Contract
                                   </button>
                                   <button 
-                                    onClick={() => toast.success('Hiring Offer Accepted! Congratulations!')}
-                                    className="text-[10px] font-bold border border-green-300 dark:border-green-800 text-green-700 dark:text-green-400 hover:bg-white dark:hover:bg-gray-900 rounded-lg px-3 py-1.5 cursor-pointer"
+                                    onClick={() => setSignatureModalAppId(application.id)}
+                                    className="text-[10px] font-bold border border-green-300 dark:border-green-800 text-green-700 dark:text-green-400 hover:bg-white dark:hover:bg-gray-900 rounded-lg px-3.5 py-1.5 cursor-pointer"
                                   >
-                                    Accept Offer
+                                    Sign Offer Agreement
                                   </button>
                                 </div>
                               </div>
                             )}
 
-                            {/* Rejected Candidate Action - Redirect to Support Resources [2] */}
+                            {/* Accepted & Signed State (Hired) [1.1.2] */}
+                            {application.status === 'hired' && (
+                              <div className="border-t border-gray-100 dark:border-gray-700 pt-4 p-4 bg-emerald-50 dark:bg-emerald-500/5 rounded-xl border border-emerald-200 dark:border-emerald-900/40 space-y-2">
+                                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">✍️ Offer Signed & Onboarding Locked</p>
+                                <p className="text-[11px] text-gray-600 dark:text-gray-455 leading-relaxed">
+                                  Your digital signature has been successfully captured and logged into the secure audit ledger. The hiring company has been notified. Welcome aboard!
+                                </p>
+                              </div>
+                            )}
+
+                            {/* Rejected Candidate Action [2] */}
                             {application.status === 'rejected' && (
                               <div className="border-t border-gray-100 dark:border-gray-700 pt-4 p-4 bg-gray-50 dark:bg-gray-900/40 rounded-xl space-y-2">
                                 <p className="text-xs font-bold text-gray-800 dark:text-white">Need some career guidance?</p>
@@ -406,14 +470,12 @@ export default function DashboardPage() {
             </div>
           )}
 
-          {/* Employer Job Listings */}
+          {/* Employer Job Listings (Upgraded: Clean card headers, direct applicant deep links) [1.1.2] */}
           {user?.role === 'employer' && (
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs">
+              {/* Cleaned: Removed duplicate '+ Post New' button here */}
               <div className="flex justify-between items-center mb-6">
                 <p className="text-base font-bold text-gray-900 dark:text-white">Your Job Listings</p>
-                <Link href="/post-job" className="text-xs font-semibold px-3 py-1.5 bg-[#E63946] hover:bg-[#c1121f] text-white rounded-lg transition-colors cursor-pointer">
-                  + Post New
-                </Link>
               </div>
 
               {loading ? (
@@ -435,8 +497,8 @@ export default function DashboardPage() {
                   {jobs.map((job) => (
                     <div key={job.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/40 border border-gray-100 dark:border-gray-800 rounded-xl gap-4 hover:border-gray-200 dark:hover:border-gray-700 transition-colors">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{job.title}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="text-sm font-bold text-gray-900 dark:text-white truncate">{job.title}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                           <span>📍 {job.location}</span>
                           <span className="text-gray-300 dark:text-gray-700">|</span>
                           <span>👁 {job.views} views</span>
@@ -444,18 +506,24 @@ export default function DashboardPage() {
                           <span>📅 Deadline: {new Date(job.deadline).toLocaleDateString()}</span>
                         </p>
                       </div>
-                      <div className="flex items-center gap-3 self-end sm:self-auto shrink-0">
-                        <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold border ${
+                      <div className="flex items-center gap-4 self-end sm:self-auto shrink-0">
+                        <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold border uppercase tracking-wider ${
                           job.is_active 
                             ? 'bg-green-50 text-green-700 border-green-200/50 dark:bg-green-500/10 dark:text-green-400 dark:border-green-500/20' 
                             : 'bg-gray-100 text-gray-500 border-gray-200 dark:bg-gray-750 dark:text-gray-400 dark:border-gray-700'
                         }`}>
                           {job.is_active ? 'Active' : 'Inactive'}
                         </span>
-                        <Link href={`/jobs/${job.id}`} className="text-xs font-semibold text-blue-600 hover:underline">
-                          View
+                        
+                        {/* Upgraded: Direct Deep-Link Applicants button to navigate & auto-select [1.1.2] */}
+                        <Link 
+                          href={`/employer/applications?jobId=${job.id}`} 
+                          className="text-xs font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline flex items-center gap-1"
+                        >
+                          📩 {getJobApplicationsCount(job.id)} applied
                         </Link>
-                        <button onClick={() => handleDeleteJob(job.id)} className="text-xs font-semibold text-[#E63946] hover:underline cursor-pointer">
+                        
+                        <button onClick={() => handleDeleteJob(job.id)} className="text-xs font-bold text-[#E63946] hover:underline cursor-pointer border-0 bg-transparent p-0">
                           Delete
                         </button>
                       </div>
@@ -467,7 +535,7 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* Column 3: Upgraded Sidebar Panels (Points 1 & 2) */}
+        {/* Column 3: Upgraded Sidebar Panels */}
         <div className="space-y-6">
 
           {/* Profile Progress Card */}
@@ -490,7 +558,7 @@ export default function DashboardPage() {
             </Link>
           </div>
 
-          {/* Upgraded: High-Fidelity Corporate Control Panel (Replaces generic Quick Links) */}
+          {/* Upgraded: High-Fidelity Corporate Control Panel [2] */}
           {user?.role === 'employer' ? (
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs space-y-4">
               <p className="text-sm font-bold text-gray-900 dark:text-white border-b border-gray-100 dark:border-gray-700 pb-3">
@@ -498,6 +566,7 @@ export default function DashboardPage() {
               </p>
               
               <div className="flex flex-col gap-2.5">
+                {/* Resolved: This is now the SOLE primary Post Job CTA on the page [2] */}
                 <Link href="/post-job" className="w-full flex items-center justify-between p-3.5 bg-red-500 hover:bg-[#c1121f] text-white rounded-xl transition-all shadow-xs group cursor-pointer border-0">
                   <div className="flex items-center gap-2.5">
                     <Plus size={18} className="shrink-0" />
@@ -509,7 +578,7 @@ export default function DashboardPage() {
                   <ChevronRight size={14} className="text-white/80 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
-                <Link href="/employer/applications" className="w-full flex items-center justify-between p-3.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-750 border border-gray-150 dark:border-gray-750 text-gray-850 dark:text-white rounded-xl transition-all group cursor-pointer">
+                <Link href="/employer/applications" className="w-full flex items-center justify-between p-3.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-750 border border-gray-150 dark:border-gray-755 text-gray-855 dark:text-white rounded-xl transition-all group cursor-pointer">
                   <div className="flex items-center gap-2.5">
                     <Users size={18} className="text-[#E63946] shrink-0" />
                     <div className="text-left">
@@ -527,7 +596,7 @@ export default function DashboardPage() {
                   )}
                 </Link>
 
-                <Link href="/profile" className="w-full flex items-center justify-between p-3.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-750 border border-gray-150 dark:border-gray-750 text-gray-850 dark:text-white rounded-xl transition-all group cursor-pointer">
+                <Link href="/profile" className="w-full flex items-center justify-between p-3.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-900 dark:hover:bg-gray-755 border border-gray-150 dark:border-gray-755 text-gray-855 dark:text-white rounded-xl transition-all group cursor-pointer">
                   <div className="flex items-center gap-2.5">
                     <Building size={18} className="text-blue-500 shrink-0" />
                     <div className="text-left">
@@ -540,7 +609,6 @@ export default function DashboardPage() {
               </div>
             </div>
           ) : (
-            /* Candidate Sidebar Navigation */
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700 rounded-2xl p-6 shadow-xs">
               <p className="text-sm font-bold text-gray-900 dark:text-white mb-3">Quick Navigation</p>
               <div className="flex flex-col gap-1">
@@ -556,6 +624,71 @@ export default function DashboardPage() {
         </div>
 
       </div>
+
+      {/* DIGITAL SIGNATURE CONTRACT MODAL */}
+      {signatureModalAppId && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-800 w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4 animate-slide-in relative border border-gray-200 dark:border-gray-700">
+            <button 
+              onClick={() => { setSignatureModalAppId(null); setTypedSignature(''); }}
+              className="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer border-0 bg-transparent"
+            >
+              <X size={18} />
+            </button>
+
+            <div className="flex items-center gap-2 pb-3 border-b border-gray-100 dark:border-gray-700">
+              <div className="p-2 bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 rounded-xl">
+                <Award size={18} />
+              </div>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Sign Employment Agreement</h3>
+            </div>
+
+            <div className="space-y-3 text-xs leading-relaxed text-gray-600 dark:text-gray-300 font-medium">
+              <p>
+                By signing this document, you officially accept the offer of employment extended by the hiring organization and agree to the specified compensation and office guidelines.
+              </p>
+              <div className="p-3 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200/50 dark:border-gray-755 text-[10px] space-y-1">
+                <p className="font-bold text-gray-800 dark:text-gray-200">LEGAL COMPLIANCE STATEMENT:</p>
+                <p>This signature is captured as a cryptographic timestamped index inside the JagirKhoj secure Mongo Database audit ledger.</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSignContract} className="space-y-4 pt-2">
+              <div>
+                <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">
+                  Type Full Name to Sign <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={typedSignature}
+                  onChange={(e) => setTypedSignature(e.target.value)}
+                  placeholder="e.g. Bishwash Lamichhane"
+                  className="w-full border border-gray-300 dark:border-gray-655 rounded-xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-red-500/20 focus:border-[#E63946] text-sm text-gray-900 dark:text-white bg-white dark:bg-gray-900"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => { setSignatureModalAppId(null); setTypedSignature(''); }}
+                  className="flex-1 py-3 border border-gray-250 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-500 dark:text-gray-400 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={signing}
+                  className="flex-1 py-3 bg-green-600 hover:bg-green-700 disabled:bg-gray-300 text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-sm"
+                >
+                  {signing ? 'Signing Contract...' : 'Confirm & Sign'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
